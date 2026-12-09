@@ -8,7 +8,7 @@ import {
   type TenantConfig,
 } from '@agente/shared';
 import type { Firestore } from 'firebase-admin/firestore';
-import { isShortCourtesyMessage } from '../domain/fsm.js';
+import { isRescheduleOrCancelMessage, isShortCourtesyMessage } from '../domain/fsm.js';
 import type { CalendarCredentials } from '../gateways/calendar.gateway.js';
 import type {
   AcquireLockInput,
@@ -86,9 +86,10 @@ export class FirestoreAgentStore implements AgentStore {
         if (current.mode === 'CLOSED') {
           if (
             input.message.type === 'INTERACTIVE' ||
-            isShortCourtesyMessage(input.message.content)
+            isShortCourtesyMessage(input.message.content) ||
+            (current.fsmState === 'BOOKED' && isRescheduleOrCancelMessage(input.message.content))
           ) {
-            // Cortesía o botón vencido tras cierre: mantener estado/cita intactos para respuesta corta sin reabrir INTAKE
+            // Cortesía, botón vencido o pedido de reprogramación tras cierre: mantener estado/cita intactos
             conversation = {
               ...current,
               mode: 'BOT',

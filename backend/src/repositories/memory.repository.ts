@@ -5,7 +5,7 @@ import {
   type Message,
   type TenantConfig,
 } from '@agente/shared';
-import { isShortCourtesyMessage } from '../domain/fsm.js';
+import { isRescheduleOrCancelMessage, isShortCourtesyMessage } from '../domain/fsm.js';
 import type { CalendarCredentials } from '../gateways/calendar.gateway.js';
 import type {
   AcquireLockInput,
@@ -64,7 +64,9 @@ export class InMemoryAgentStore implements AgentStore {
 
     const conversation: Conversation = existingConv
       ? existingConv.mode === 'CLOSED'
-        ? input.message.type === 'INTERACTIVE' || isShortCourtesyMessage(input.message.content)
+        ? input.message.type === 'INTERACTIVE' ||
+          isShortCourtesyMessage(input.message.content) ||
+          (existingConv.fsmState === 'BOOKED' && isRescheduleOrCancelMessage(input.message.content))
           ? {
               ...existingConv,
               mode: 'BOT',

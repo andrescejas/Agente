@@ -51,6 +51,16 @@ export function isShortCourtesyMessage(text: string): boolean {
   return COURTESY_RE.test(trimmed);
 }
 
+const RESCHEDULE_RE =
+  /(reprogramar|cancelar|anular|cambiar\s+(el\s+|la\s+|de\s+)?(horario|turno|cita|fecha|reuni[oó]n|d[ií]a)|mover\s+(el\s+|la\s+)?(horario|turno|cita|reuni[oó]n)|no\s+(puedo|voy\s+a\s+poder)|otro\s+(horario|d[ií]a)|otra\s+(fecha|hora))/i;
+
+/**
+ * Detecta si un cliente que ya agendó (BOOKED) pide cambiar o cancelar el turno.
+ */
+export function isRescheduleOrCancelMessage(text: string): boolean {
+  return RESCHEDULE_RE.test(text.trim());
+}
+
 /**
  * Extrae el primer nombre del usuario (si existe) para personalizar respuestas fijas.
  */
