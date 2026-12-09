@@ -1,0 +1,30 @@
+{
+  "name": "@agente/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev:local": "node --env-file-if-exists=.env dist/scripts/dev-local.js",
+    "dev:chat": "node dist/scripts/chat-cli.js",
+    "seed:pilot": "node dist/scripts/seed-pilot.js",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@agente/shared": "workspace:*",
+    "@google-cloud/tasks": "^5.4.0",
+    "@google-cloud/vertexai": "^1.9.3",
+    "fastify": "^5.2.1",
+    "fastify-type-provider-zod": "^4.0.2",
+    "firebase-admin": "^13.2.0",
+    "googleapis": "^144.0.0",
+    "pino": "^9.6.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.24",
+    "vitest": "^3.1.1"
+  }
+}

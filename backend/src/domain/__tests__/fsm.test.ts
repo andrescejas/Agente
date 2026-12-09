@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { createLegalArTenantConfig, type Conversation, type OfferedSlot } from '@agente/shared';
+import { processConversationTurn } from '../fsm.js';
+
+const NOW = '2026-12-08T10:00:00-03:00';
+
+const tenant = createLegalArTenantConfig({
+  tenantId: 'estudio_lopez',
+  displayName: 'Estudio López',
+  acceptedAreas: ['laboral', 'familia'],
+  bookingMode: 'pre_booking',
+});
+
+function baseConversation(overrides: Partial<Conversation> = {}): Conversation {
+  return {
+    conversationId: 'wa_5491112345678',
+    tenantId: tenant.tenantId,
+    contactPhoneE164: '+5491112345678',
+    mode: 'BOT',
+    fsmState: 'INTAKE',
+    debounceVersion: 1,
+    inactivityVersion: 1,
+    processingLockUntilIso: null,
+    collectedData: {},
+    offeredSlots: [],
+    disqualificationReason: null,
+    bookedSlot: null,
+    privacyNoticeSent: false,
+    createdAtIso: NOW,
+    updatedAtIso: NOW,
+    ...overrides,
+  };
+}
+
+const sampleSlots: OfferedSlot[] = [
+  {
+    slotId: 'slot_1',
+    label: 'Mié 09/12 10:00',
+    startIso: '2026-12-09T10:00:00-03:00',
+    endIso: '2026-12-09T10:30:00-03:00',
+  },
+  {
+    slotId: 'slot_2',
+    label: 'Mié 09/12 11:00',
+    startIso: '2026-12-09T11:00:00-03:00',
+    endIso: '2026-12-09T11:30:00-03:00',
+  },
+];
+
+describe('processConversationTurn (FSM)', () => {
+  it('inyecta disclaimer profesional y aviso Ley 25.326 en el primer turno si el usuario pide consejo legal', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation(),
+      agentOutput: {
+        extractedFields: { practiceArea: 'laboral' },
+        intent: 'ask_professional_advice',
+        selectedSlotId: null,
+        replyText: '¿En qué ciudad o provincia trabajabas?',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('INTAKE');
+    expect(res.nextConversation.privacyNoticeSent).toBe(true);
+    expect(res.outbound.text).toContain(tenant.professionalDisclaimer);
+    expect(res.outbound.text).toContain('Ley 25.326');
+  });
+
+  it('ignora valores enum inventados por el LLM fuera de contrato', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ privacyNoticeSent: true }),
+      agentOutput: {
+        extractedFields: { practiceArea: 'derecho_espacial', campoInventado: 'x' },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: '¿De qué tipo de caso se trata?',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.collectedData).toEqual({});
+  });
+
+  it('bloquea charla fuera de tema (intent=other) ignorando el replyText libre del LLM', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ privacyNoticeSent: true }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'other',
+        selectedSlotId: null,
+        replyText: '¡Boca ganó 2 a 0 ayer! ¿Querés la receta de empanadas?',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('INTAKE');
+    expect(res.outbound.text).not.toContain('Boca');
+    expect(res.outbound.text).toContain('Solo puedo asistirte con consultas para Estudio López');
+  });
+
+  it('descalifica tempranamente si el área no es aceptada sin hacer preguntas innecesarias', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ privacyNoticeSent: true }),
+      agentOutput: {
+        extractedFields: { practiceArea: 'penal' },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Contame más.',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('DISQUALIFIED');
+    expect(res.nextConversation.mode).toBe('CLOSED');
+    expect(res.outbound.text).toBe(tenant.disqualifiedMessage);
+  });
+
+  it('pasa a OFFERING_SLOTS con botones generados por backend al completar todos los campos', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({
+        privacyNoticeSent: true,
+        collectedData: {
+          practiceArea: 'laboral',
+          jurisdiction: 'CABA',
+          urgency: 'normal',
+          summary: 'Despido sin causa',
+        },
+      }),
+      agentOutput: {
+        extractedFields: { fullName: 'Juan Pérez' },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Gracias.',
+      },
+      availableSlots: sampleSlots,
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('OFFERING_SLOTS');
+    expect(res.outbound.buttons).toHaveLength(2);
+    expect(res.outbound.buttons?.[0]).toEqual({ id: 'slot_1', title: 'Mié 09/12 10:00' });
+  });
+
+  it('rechaza un slotId alucinado en OFFERING_SLOTS y vuelve a mostrar los botones válidos', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({
+        fsmState: 'OFFERING_SLOTS',
+        offeredSlots: sampleSlots,
+        privacyNoticeSent: true,
+      }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'select_slot',
+        selectedSlotId: 'slot_99_inventado',
+        replyText: 'Listo te agendé el domingo.',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('OFFERING_SLOTS');
+    expect(res.sideEffect.type).toBe('NONE');
+    expect(res.outbound.buttons).toHaveLength(2);
+  });
+
+  it('confirma pre-reserva y emite sideEffect CREATE_BOOKING cuando el usuario elige un slot válido', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({
+        fsmState: 'OFFERING_SLOTS',
+        offeredSlots: sampleSlots,
+        privacyNoticeSent: true,
+      }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'select_slot',
+        selectedSlotId: 'slot_2',
+        replyText: 'Confirmado.',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.fsmState).toBe('BOOKED');
+    expect(res.nextConversation.bookedSlot?.slotId).toBe('slot_2');
+    expect(res.sideEffect).toEqual({
+      type: 'CREATE_BOOKING',
+      slot: sampleSlots[1],
+      bookingMode: 'pre_booking',
+    });
+  });
+});

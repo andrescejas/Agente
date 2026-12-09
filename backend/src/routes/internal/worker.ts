@@ -1,0 +1,346 @@
+import crypto from 'node:crypto';
+import type { AgentTurnOutput, CollectedData, OfferedSlot, TenantConfig } from '@agente/shared';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { isShortCourtesyMessage, processConversationTurn } from '../../domain/fsm.js';
+import { computeAvailableSlots } from '../../domain/slots.js';
+import type { AiGateway } from '../../gateways/ai.gateway.js';
+import type { CalendarGateway } from '../../gateways/calendar.gateway.js';
+import type { WhatsAppGateway } from '../../gateways/whatsapp.gateway.js';
+import type { AgentStore } from '../../repositories/store.interface.js';
+
+const ProcessTurnPayloadSchema = z.object({
+  tenantId: z.string().min(1),
+  conversationId: z.string().min(1),
+  phoneNumberId: z.string().min(1),
+  expectedDebounceVersion: z.number().int().positive(),
+});
+
+export interface WorkerRouteDeps {
+  store: AgentStore;
+  ai: AiGateway;
+  whatsapp: WhatsAppGateway;
+  calendar?: CalendarGateway;
+  getAvailableSlots?: (tenantId: string) => Promise<OfferedSlot[]>;
+  nowFn?: () => Date;
+}
+
+const AUDIO_MARKER_RE = /^\[AUDIO:([^\]]+)\]$/;
+const BUTTON_MARKER_RE = /^\[BUTTON:([^\]]+)\]/;
+
+function formatLeadSummary(contactPhoneE164: string, data: CollectedData): string {
+  const lines = [`Teléfono: ${contactPhoneE164}`];
+  for (const [k, v] of Object.entries(data)) {
+    if (v !== null && v !== undefined && v !== '') {
+      lines.push(`- ${k}: ${String(v)}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+async function resolveSlotsForTenant(
+  tenant: TenantConfig,
+  deps: WorkerRouteDeps,
+  now: Date,
+): Promise<OfferedSlot[]> {
+  if (deps.getAvailableSlots) {
+    return deps.getAvailableSlots(tenant.tenantId);
+  }
+  if (!deps.calendar) {
+    return [];
+  }
+  const creds = await deps.store.getCalendarCredentials(tenant.tenantId);
+  if (!creds) {
+    return [];
+  }
+  const timeMinIso = now.toISOString();
+  const timeMaxIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const busyIntervals = await deps.calendar.getBusyIntervals(creds, timeMinIso, timeMaxIso);
+  return computeAvailableSlots({
+    now,
+    businessHours: tenant.businessHours,
+    busyIntervals,
+    maxSlots: 3,
+  });
+}
+
+export async function registerWorkerRoutes(
+  app: FastifyInstance,
+  deps: WorkerRouteDeps,
+): Promise<void> {
+  app.post('/internal/tasks/process-turn', async (request, reply) => {
+    const parsed = ProcessTurnPayloadSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Invalid task payload', issues: parsed.error.issues });
+    }
+
+    const { tenantId, conversationId, phoneNumberId, expectedDebounceVersion } = parsed.data;
+    const nowDate = deps.nowFn ? deps.nowFn() : new Date();
+    const nowIso = nowDate.toISOString();
+
+    const lockResult = await deps.store.acquireProcessingLock({
+      tenantId,
+      conversationId,
+      expectedDebounceVersion,
+      leaseSeconds: 45,
+      nowIso,
+    });
+
+    if (!lockResult.acquired) {
+      if (lockResult.reason === 'LOCKED') {
+        return reply.code(429).send({ status: 'retry_locked' });
+      }
+      return reply.code(200).send({ status: 'skipped', reason: lockResult.reason });
+    }
+
+    try {
+      const tenant = await deps.store.getTenantConfig(tenantId);
+      if (!tenant) {
+        await deps.store.releaseProcessingLock(tenantId, conversationId);
+        return reply.code(200).send({ status: 'skipped', reason: 'TENANT_NOT_FOUND' });
+      }
+
+      const { conversation, pendingMessages } = lockResult;
+
+      // Atajo determinístico para cortesías breves ("gracias", "dale", "ok") tras cerrar/agendar
+      if (
+        (conversation.fsmState === 'BOOKED' || conversation.fsmState === 'DISQUALIFIED') &&
+        pendingMessages.every((m) => isShortCourtesyMessage(m.content))
+      ) {
+        const courtesyReply =
+          '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
+        const sent = await deps.whatsapp.sendText(
+          phoneNumberId,
+          conversation.contactPhoneE164,
+          courtesyReply,
+        );
+        await deps.store.commitTurnResult({
+          tenantId,
+          conversationId,
+          nextConversation: {
+            ...conversation,
+            mode: 'CLOSED',
+            updatedAtIso: nowIso,
+          },
+          processedMessageIds: pendingMessages.map((m) => m.messageId),
+          outboundMessage: {
+            messageId: sent.messageId,
+            direction: 'OUT',
+            sender: 'BOT',
+            type: 'TEXT',
+            content: courtesyReply,
+            processed: true,
+            createdAtIso: nowIso,
+          },
+          auditEvent: {
+            type: 'COURTESY_AFTER_CLOSE',
+            detail: { state: conversation.fsmState },
+            createdAtIso: nowIso,
+          },
+        });
+        return reply.code(200).send({
+          status: 'processed',
+          nextState: conversation.fsmState,
+          sideEffect: 'NONE',
+        });
+      }
+
+      // Atajo determinístico para clics en botones de horarios (0 llamadas al LLM)
+      let agentOutput: AgentTurnOutput | null = null;
+      if (conversation.fsmState === 'OFFERING_SLOTS') {
+        for (const m of pendingMessages) {
+          const match = BUTTON_MARKER_RE.exec(m.content);
+          if (match?.[1]) {
+            agentOutput = {
+              extractedFields: {},
+              intent: 'select_slot',
+              selectedSlotId: match[1],
+              replyText: '',
+            };
+            break;
+          }
+        }
+      }
+
+      if (!agentOutput) {
+        const userTexts: string[] = [];
+        const audioAttachments: Array<{ buffer: Buffer; mimeType: string }> = [];
+
+        for (const m of pendingMessages) {
+          const audioMatch = AUDIO_MARKER_RE.exec(m.content);
+          if (audioMatch?.[1]) {
+            const media = await deps.whatsapp.downloadMedia(audioMatch[1]);
+            audioAttachments.push(media);
+            userTexts.push('(El usuario envió una nota de voz adjunta; transcribila y extraé los datos).');
+          } else {
+            userTexts.push(m.content);
+          }
+        }
+
+        agentOutput = await deps.ai.analyzeTurn({
+          tenant,
+          conversation,
+          userMessages: userTexts,
+          audioAttachments,
+        });
+      }
+
+      const availableSlots =
+        conversation.fsmState === 'INTAKE'
+          ? await resolveSlotsForTenant(tenant, deps, nowDate)
+          : [];
+
+      let turnResult = processConversationTurn({
+        tenant,
+        conversation,
+        agentOutput,
+        availableSlots,
+        nowIso,
+      });
+
+      // Ejecución de side-effects (Calendar anti-colisión + alertas al abogado)
+      if (turnResult.sideEffect.type === 'CREATE_BOOKING') {
+        const { slot, bookingMode } = turnResult.sideEffect;
+        const creds = deps.calendar ? await deps.store.getCalendarCredentials(tenantId) : null;
+        let googleEventId: string | null = null;
+        let slotCollision = false;
+
+        if (deps.calendar && creds) {
+          // Revalidación anti-colisión justo antes de insertar en Google Calendar
+          const busyNow = await deps.calendar.getBusyIntervals(creds, slot.startIso, slot.endIso);
+          if (busyNow.length > 0) {
+            slotCollision = true;
+          } else {
+            const prefix = bookingMode === 'pre_booking' ? '[PRE-RESERVA] ' : '';
+            const leadName = String(turnResult.nextConversation.collectedData.fullName ?? 'Lead');
+            const summary = `${prefix}Consulta ${tenant.displayName} - ${leadName}`;
+            const description = formatLeadSummary(
+              conversation.contactPhoneE164,
+              turnResult.nextConversation.collectedData,
+            );
+            const created = await deps.calendar.createEvent(creds, {
+              summary,
+              description,
+              startIso: slot.startIso,
+              endIso: slot.endIso,
+              timezone: tenant.businessHours.timezone,
+            });
+            googleEventId = created.googleEventId;
+          }
+        }
+
+        if (slotCollision) {
+          const freshSlots = await resolveSlotsForTenant(tenant, deps, nowDate);
+          turnResult = {
+            nextConversation: {
+              ...conversation,
+              mode: freshSlots.length > 0 ? 'BOT' : 'HUMAN',
+              fsmState: freshSlots.length > 0 ? 'OFFERING_SLOTS' : 'HANDOFF_HUMAN',
+              offeredSlots: freshSlots,
+              bookedSlot: null,
+              updatedAtIso: nowIso,
+            },
+            outbound:
+              freshSlots.length > 0
+                ? {
+                    text: 'Ese horario acaba de ocuparse en la agenda. Por favor elegí otra opción disponible:',
+                    buttons: freshSlots.map((s) => ({ id: s.slotId, title: s.label })),
+                  }
+                : {
+                    text: 'Ese horario acaba de ocuparse y no quedan huecos automáticos cercanos. Derivamos tu ficha al estudio para coordinar.',
+                  },
+            sideEffect: { type: 'NONE' },
+          };
+        } else {
+          const leadName = String(turnResult.nextConversation.collectedData.fullName ?? 'Lead');
+          const summary = `Consulta ${tenant.displayName} - ${leadName}`;
+          await deps.store.saveAppointment({
+            appointmentId: `appt_${crypto.randomUUID()}`,
+            tenantId,
+            conversationId,
+            contactPhoneE164: conversation.contactPhoneE164,
+            slot,
+            bookingMode,
+            status: bookingMode === 'direct' ? 'CONFIRMED' : 'PENDING_APPROVAL',
+            googleEventId,
+            summary,
+            collectedData: turnResult.nextConversation.collectedData,
+            createdAtIso: nowIso,
+          });
+
+          if (tenant.urgentAlertContact) {
+            const tag = bookingMode === 'direct' ? '[CITA CONFIRMADA]' : '[PRE-RESERVA]';
+            await deps.whatsapp.sendText(
+              phoneNumberId,
+              tenant.urgentAlertContact,
+              `${tag} ${slot.label}\n${formatLeadSummary(
+                conversation.contactPhoneE164,
+                turnResult.nextConversation.collectedData,
+              )}`,
+            );
+          }
+        }
+      } else if (
+        turnResult.sideEffect.type === 'NOTIFY_LAWYER_URGENT' &&
+        tenant.urgentAlertContact
+      ) {
+        await deps.whatsapp.sendText(
+          phoneNumberId,
+          tenant.urgentAlertContact,
+          `[URGENTE] ${turnResult.sideEffect.reason}\n${formatLeadSummary(
+            conversation.contactPhoneE164,
+            turnResult.nextConversation.collectedData,
+          )}`,
+        );
+      }
+
+      const sent =
+        turnResult.outbound.buttons && turnResult.outbound.buttons.length > 0
+          ? await deps.whatsapp.sendInteractiveButtons(
+              phoneNumberId,
+              conversation.contactPhoneE164,
+              turnResult.outbound.text,
+              turnResult.outbound.buttons,
+            )
+          : await deps.whatsapp.sendText(
+              phoneNumberId,
+              conversation.contactPhoneE164,
+              turnResult.outbound.text,
+            );
+
+      await deps.store.commitTurnResult({
+        tenantId,
+        conversationId,
+        nextConversation: turnResult.nextConversation,
+        processedMessageIds: pendingMessages.map((m) => m.messageId),
+        outboundMessage: {
+          messageId: sent.messageId,
+          direction: 'OUT',
+          sender: 'BOT',
+          type: turnResult.outbound.buttons ? 'INTERACTIVE' : 'TEXT',
+          content: turnResult.outbound.text,
+          processed: true,
+          createdAtIso: nowIso,
+        },
+        auditEvent: {
+          type: `FSM_${turnResult.nextConversation.fsmState}`,
+          detail: {
+            prevState: conversation.fsmState,
+            nextState: turnResult.nextConversation.fsmState,
+            sideEffect: turnResult.sideEffect.type,
+          },
+          createdAtIso: nowIso,
+        },
+      });
+
+      return reply.code(200).send({
+        status: 'processed',
+        nextState: turnResult.nextConversation.fsmState,
+        sideEffect: turnResult.sideEffect.type,
+      });
+    } catch (err) {
+      await deps.store.releaseProcessingLock(tenantId, conversationId);
+      throw err;
+    }
+  });
+}

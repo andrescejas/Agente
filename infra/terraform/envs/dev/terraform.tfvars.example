@@ -1,0 +1,4 @@
+project_id      = "agente-dev-reemplazar"
+region          = "southamerica-east1"
+vertex_location = "us-central1"
+vertex_model    = "gemini-3.8-flash"

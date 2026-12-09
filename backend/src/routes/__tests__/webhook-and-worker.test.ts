@@ -1,0 +1,384 @@
+import crypto from 'node:crypto';
+import { createLegalArTenantConfig, type AgentTurnOutput, type OfferedSlot } from '@agente/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { loadEnv } from '../../config/env.js';
+import type { AiGateway } from '../../gateways/ai.gateway.js';
+import { InMemoryTasksGateway } from '../../gateways/tasks.gateway.js';
+import { InMemoryWhatsAppGateway } from '../../gateways/whatsapp.gateway.js';
+import { InMemoryAgentStore } from '../../repositories/memory.repository.js';
+import { buildServer } from '../../server.js';
+
+const APP_SECRET = 'test-meta-secret';
+const VERIFY_TOKEN = 'test-verify-token';
+const PHONE_NUMBER_ID = '1029384756';
+
+function signPayload(bodyStr: string): string {
+  const hex = crypto.createHmac('sha256', APP_SECRET).update(bodyStr).digest('hex');
+  return `sha256=${hex}`;
+}
+
+function makeMetaTextPayload(wamid: string, from: string, body: string) {
+  return {
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              metadata: { phone_number_id: PHONE_NUMBER_ID },
+              messages: [
+                {
+                  id: wamid,
+                  from,
+                  timestamp: String(Math.floor(Date.now() / 1000)),
+                  type: 'text',
+                  text: { body },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function makeMetaButtonPayload(wamid: string, from: string, buttonId: string, title: string) {
+  return {
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              metadata: { phone_number_id: PHONE_NUMBER_ID },
+              messages: [
+                {
+                  id: wamid,
+                  from,
+                  timestamp: String(Math.floor(Date.now() / 1000)),
+                  type: 'interactive',
+                  interactive: {
+                    type: 'button_reply',
+                    button_reply: { id: buttonId, title },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
+  const sampleSlots: OfferedSlot[] = [
+    {
+      slotId: 'slot_1',
+      label: 'Mié 09/12 10:00',
+      startIso: '2026-12-09T10:00:00-03:00',
+      endIso: '2026-12-09T10:30:00-03:00',
+    },
+  ];
+
+  function setup(aiResponse: AgentTurnOutput) {
+    const env = loadEnv({
+      NODE_ENV: 'test',
+      SERVICE_ROLE: 'all',
+      WHATSAPP_APP_SECRET: APP_SECRET,
+      WHATSAPP_VERIFY_TOKEN: VERIFY_TOKEN,
+    });
+    const store = new InMemoryAgentStore();
+    const tenant = createLegalArTenantConfig({
+      tenantId: 'estudio_lopez',
+      displayName: 'Estudio López',
+      acceptedAreas: ['laboral'],
+    });
+    store.seedTenant(tenant, PHONE_NUMBER_ID);
+
+    const tasks = new InMemoryTasksGateway();
+    const whatsapp = new InMemoryWhatsAppGateway();
+    const analyzeTurn = vi.fn(async () => aiResponse);
+    const ai: AiGateway = { analyzeTurn };
+
+    const app = buildServer({
+      env,
+      store,
+      tasks,
+      ai,
+      whatsapp,
+      getAvailableSlots: async () => sampleSlots,
+    });
+
+    return { app, store, tasks, whatsapp, analyzeTurn };
+  }
+
+  it('valida el challenge GET /webhooks/whatsapp y rechaza token inválido', async () => {
+    const { app } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'Hola',
+    });
+
+    const okRes = await app.inject({
+      method: 'GET',
+      url: `/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=${VERIFY_TOKEN}&hub.challenge=abc123`,
+    });
+    expect(okRes.statusCode).toBe(200);
+    expect(okRes.body).toBe('abc123');
+
+    const badRes = await app.inject({
+      method: 'GET',
+      url: '/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc123',
+    });
+    expect(badRes.statusCode).toBe(403);
+  });
+
+  it('rechaza POST /webhooks/whatsapp con firma HMAC inválida', async () => {
+    const { app } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'Hola',
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: {
+        'content-type': 'application/json',
+        'x-hub-signature-256': 'sha256=invalida',
+      },
+      payload: JSON.stringify(makeMetaTextPayload('wamid.1', '5491112345678', 'Hola')),
+    });
+
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('soporta idempotencia por wamid, debounce de ráfagas y confirmación por botón sin llamar al LLM', async () => {
+    const { app, tasks, whatsapp, analyzeTurn } = setup({
+      extractedFields: {
+        practiceArea: 'laboral',
+        jurisdiction: 'CABA',
+        urgency: 'normal',
+        summary: 'Despido sin causa',
+        fullName: 'María Gómez',
+      },
+      intent: 'provide_info',
+      selectedSlotId: null,
+      replyText: 'Gracias.',
+    });
+
+    // Mensaje 1
+    const body1 = JSON.stringify(makeMetaTextPayload('wamid.1', '5491112345678', 'Hola, me despidieron'));
+    const r1 = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signPayload(body1) },
+      payload: body1,
+    });
+    expect(r1.statusCode).toBe(200);
+
+    // Reintento duplicado del mismo wamid.1 -> debe ignorarse (no encola nueva tarea)
+    const r1Dup = await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signPayload(body1) },
+      payload: body1,
+    });
+    expect(r1Dup.statusCode).toBe(200);
+    expect(tasks.enqueued).toHaveLength(1);
+
+    // Mensaje 2 en ráfaga -> incrementa debounceVersion a 2
+    const body2 = JSON.stringify(
+      makeMetaTextPayload('wamid.2', '5491112345678', 'Fue en CABA, soy María Gómez'),
+    );
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signPayload(body2) },
+      payload: body2,
+    });
+    expect(tasks.enqueued).toHaveLength(2);
+    expect(tasks.enqueued[1]?.expectedDebounceVersion).toBe(2);
+
+    // Worker recibe tarea obsoleta (v1) -> skipped
+    const staleRes = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: tasks.enqueued[0],
+    });
+    expect(staleRes.statusCode).toBe(200);
+    expect(staleRes.json()).toEqual({ status: 'skipped', reason: 'STALE_VERSION' });
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+
+    // Worker recibe tarea vigente (v2) -> procesa ambos mensajes en 1 llamada y ofrece botones
+    const liveRes = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: tasks.enqueued[1],
+    });
+    expect(liveRes.statusCode).toBe(200);
+    expect(liveRes.json()).toEqual({
+      status: 'processed',
+      nextState: 'OFFERING_SLOTS',
+      sideEffect: 'NONE',
+    });
+    expect(analyzeTurn).toHaveBeenCalledTimes(1);
+    expect(whatsapp.sent).toHaveLength(1);
+    expect(whatsapp.sent[0]?.buttons?.[0]?.id).toBe('slot_1');
+
+    // Usuario toca botón slot_1 -> Worker confirma BOOKED sin llamar de nuevo a Vertex AI
+    const btnBody = JSON.stringify(
+      makeMetaButtonPayload('wamid.3', '5491112345678', 'slot_1', 'Mié 09/12 10:00'),
+    );
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/whatsapp',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signPayload(btnBody) },
+      payload: btnBody,
+    });
+    const lastTask = tasks.enqueued[tasks.enqueued.length - 1];
+    const bookRes = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: lastTask,
+    });
+    expect(bookRes.statusCode).toBe(200);
+    expect(bookRes.json()).toEqual({
+      status: 'processed',
+      nextState: 'BOOKED',
+      sideEffect: 'CREATE_BOOKING',
+    });
+    expect(analyzeTurn).toHaveBeenCalledTimes(1); // Atajo determinístico: 0 llamadas extra al LLM
+  });
+
+  it('reabre automáticamente una conversación CLOSED ante una nueva consulta sin pisar conversaciones HUMAN', async () => {
+    const { store } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'ok',
+    });
+
+    const nowIso = '2026-12-09T08:00:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491155555555',
+      contactPhoneE164: '+5491155555555',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.r1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta comercial',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    // Simular cierre por descarte
+    const closedConv = store.conversations.get('estudio_lopez::wa_5491155555555')!;
+    store.conversations.set('estudio_lopez::wa_5491155555555', {
+      ...closedConv,
+      mode: 'CLOSED',
+      fsmState: 'DISQUALIFIED',
+      collectedData: { practiceArea: 'comercial' },
+    });
+
+    // Llega una nueva consulta del mismo número -> debe reabrir en BOT + INTAKE limpio
+    const reopened = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491155555555',
+      contactPhoneE164: '+5491155555555',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.r2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Ahora consulto por un divorcio',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    expect(reopened.conversation.mode).toBe('BOT');
+    expect(reopened.conversation.fsmState).toBe('INTAKE');
+    expect(reopened.conversation.collectedData).toEqual({});
+  });
+
+  it('responde cordialmente a "gracias" tras BOOKED sin reabrir consulta ni llamar al LLM', async () => {
+    const { app, store, whatsapp, analyzeTurn } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'no debería usarse',
+    });
+
+    const nowIso = '2026-12-09T08:05:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491166666666',
+      contactPhoneE164: '+5491166666666',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.g1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta inicial',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const bookedConv = store.conversations.get('estudio_lopez::wa_5491166666666')!;
+    store.conversations.set('estudio_lopez::wa_5491166666666', {
+      ...bookedConv,
+      mode: 'CLOSED',
+      fsmState: 'BOOKED',
+      collectedData: { fullName: 'Andrés Cejas' },
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491166666666',
+      contactPhoneE164: '+5491166666666',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.g2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'gracias',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491166666666',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+    expect(whatsapp.sent[0]?.body).toContain('De nada');
+    const after = store.conversations.get('estudio_lopez::wa_5491166666666')!;
+    expect(after.mode).toBe('CLOSED');
+    expect(after.fsmState).toBe('BOOKED');
+    expect(after.collectedData.fullName).toBe('Andrés Cejas');
+  });
+});

@@ -1,0 +1,112 @@
+import {
+  AgentTurnOutputSchema,
+  type AgentTurnOutput,
+  type Conversation,
+  type TenantConfig,
+} from '@agente/shared';
+import { VertexAI, type Part } from '@google-cloud/vertexai';
+import { getMissingRequiredFields } from '../domain/fsm.js';
+
+export interface AnalyzeTurnInput {
+  tenant: TenantConfig;
+  conversation: Conversation;
+  userMessages: string[];
+  audioAttachments?: Array<{ buffer: Buffer; mimeType: string }>;
+}
+
+export interface AiGateway {
+  analyzeTurn(input: AnalyzeTurnInput): Promise<AgentTurnOutput>;
+}
+
+export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversation): string {
+  const missing = getMissingRequiredFields(tenant.intakeFields, conversation.collectedData);
+  const fieldsSpec = tenant.intakeFields
+    .map((f) => {
+      const opts = f.options ? ` (valores exactos: ${f.options.join(', ')})` : '';
+      return `- ${f.key}: ${f.description}${opts}`;
+    })
+    .join('\n');
+
+  const offeredSlotsText =
+    conversation.fsmState === 'OFFERING_SLOTS'
+      ? `\nHorarios ofrecidos actualmente (NO inventes otros): ${JSON.stringify(conversation.offeredSlots)}`
+      : '';
+
+  return [
+    `Eres el asistente virtual de triaje administrativo de "${tenant.displayName}".`,
+    `Tono: ${tenant.tone}.`,
+    `REGLA ESTRICTA: ${tenant.professionalDisclaimer}`,
+    `Nunca inventes fechas ni horarios. Nunca brindes asesoramiento profesional.`,
+    `Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
+    ``,
+    `Campos configurados para extraer:`,
+    fieldsSpec,
+    ``,
+    `Datos ya recolectados: ${JSON.stringify(conversation.collectedData)}`,
+    `Campos obligatorios aún faltantes: ${missing.map((m) => m.key).join(', ') || 'NINGUNO'}`,
+    `Estado actual FSM: ${conversation.fsmState}${offeredSlotsText}`,
+    ``,
+    `Devuelve EXCLUSIVAMENTE un objeto JSON válido con esta estructura exacta:`,
+    `{`,
+    `  "extractedFields": { "<key>": "<valor o null>" },`,
+    `  "intent": "provide_info" | "select_slot" | "request_human" | "ask_professional_advice" | "other",`,
+    `  "selectedSlotId": "<slotId exacto de la lista o null>",`,
+    `  "replyText": "<respuesta breve pidiendo máximo 1 o 2 datos faltantes>"`,
+    `}`,
+  ].join('\n');
+}
+
+export class VertexAiGateway implements AiGateway {
+  private readonly vertex: VertexAI;
+
+  constructor(
+    private readonly config: {
+      projectId: string;
+      location: string;
+      model: string;
+    },
+  ) {
+    this.vertex = new VertexAI({
+      project: config.projectId,
+      location: config.location,
+    });
+  }
+
+  async analyzeTurn(input: AnalyzeTurnInput): Promise<AgentTurnOutput> {
+    const model = this.vertex.getGenerativeModel({
+      model: this.config.model,
+      systemInstruction: buildSystemPrompt(input.tenant, input.conversation),
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const parts: Part[] = [
+      {
+        text: `Mensajes recientes del usuario:\n${input.userMessages.join('\n')}`,
+      },
+    ];
+
+    for (const audio of input.audioAttachments ?? []) {
+      parts.push({
+        inlineData: {
+          mimeType: audio.mimeType,
+          data: audio.buffer.toString('base64'),
+        },
+      });
+    }
+
+    const result = await model.generateContent({
+      contents: [{ role: 'user', parts }],
+    });
+
+    const rawText = result.response.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error('Vertex AI devolvió una respuesta vacía.');
+    }
+
+    const parsedJson: unknown = JSON.parse(rawText);
+    return AgentTurnOutputSchema.parse(parsedJson);
+  }
+}
