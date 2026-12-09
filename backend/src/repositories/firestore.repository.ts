@@ -311,6 +311,8 @@ export class FirestoreAgentStore implements AgentStore {
       const updated: Conversation = {
         ...current,
         mode,
+        fsmState:
+          mode === 'BOT' && current.fsmState === 'HANDOFF_HUMAN' ? 'INTAKE' : current.fsmState,
         inactivityVersion: current.inactivityVersion + 1,
         updatedAtIso: nowIso,
       };

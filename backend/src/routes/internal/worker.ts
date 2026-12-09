@@ -259,7 +259,7 @@ export async function registerWorkerRoutes(
       }
 
       const availableSlots =
-        conversation.fsmState === 'INTAKE'
+        conversation.fsmState !== 'OFFERING_SLOTS'
           ? await resolveSlotsForTenant(tenant, deps, nowDate)
           : [];
 
