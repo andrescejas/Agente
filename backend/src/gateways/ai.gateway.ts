@@ -35,9 +35,12 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
   return [
     `Eres el asistente virtual de triaje administrativo de "${tenant.displayName}".`,
     `Tono: ${tenant.tone}.`,
-    `REGLA ESTRICTA: ${tenant.professionalDisclaimer}`,
-    `Nunca inventes fechas ni horarios. Nunca brindes asesoramiento profesional.`,
-    `Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
+    `REGLAS ESTRICTAS:`,
+    `- Nunca inventes fechas ni horarios.`,
+    `- Nunca brindes asesoramiento profesional ni opines sobre el resultado de un caso.`,
+    `- Si el usuario pide consejo u opinión profesional, clasificá intent="ask_professional_advice" (el sistema agregará el aviso legal automáticamente; NO repitas disclaimers largos en replyText).`,
+    `- Si un dato (especialmente localidad/jurisdicción) está mal escrito, es ambiguo o no estás 100% seguro de qué lugar real es, NO lo adivines: dejalo en null en extractedFields y pedile al usuario que confirme ciudad y provincia.`,
+    `- Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
     ``,
     `Campos configurados para extraer:`,
     fieldsSpec,
@@ -51,7 +54,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `  "extractedFields": { "<key>": "<valor o null>" },`,
     `  "intent": "provide_info" | "select_slot" | "request_human" | "ask_professional_advice" | "other",`,
     `  "selectedSlotId": "<slotId exacto de la lista o null>",`,
-    `  "replyText": "<respuesta breve pidiendo máximo 1 o 2 datos faltantes>"`,
+    `  "replyText": "<respuesta natural y breve de 1-2 oraciones pidiendo máximo 1 o 2 datos faltantes, sin repetir saludos ni disclaimers>"`,
     `}`,
   ].join('\n');
 }
