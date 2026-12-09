@@ -285,10 +285,10 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
       ...closedConv,
       mode: 'CLOSED',
       fsmState: 'DISQUALIFIED',
-      collectedData: { practiceArea: 'comercial' },
+      collectedData: { fullName: 'Andrés Cejas', practiceArea: 'comercial' },
     });
 
-    // Llega una nueva consulta del mismo número -> debe reabrir en BOT + INTAKE limpio
+    // Llega una nueva consulta del mismo número -> debe reabrir en BOT + INTAKE conservando fullName
     const reopened = await store.saveInboundMessageIdempotent({
       tenantId: 'estudio_lopez',
       conversationId: 'wa_5491155555555',
@@ -308,7 +308,7 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
 
     expect(reopened.conversation.mode).toBe('BOT');
     expect(reopened.conversation.fsmState).toBe('INTAKE');
-    expect(reopened.conversation.collectedData).toEqual({});
+    expect(reopened.conversation.collectedData).toEqual({ fullName: 'Andrés Cejas' });
   });
 
   it('responde cordialmente a "gracias" tras BOOKED sin reabrir consulta ni llamar al LLM', async () => {

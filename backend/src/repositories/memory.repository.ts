@@ -78,7 +78,9 @@ export class InMemoryAgentStore implements AgentStore {
               ...existingConv,
               mode: input.initialMode,
               fsmState: 'INTAKE',
-              collectedData: {},
+              collectedData: existingConv.collectedData.fullName
+                ? { fullName: existingConv.collectedData.fullName }
+                : {},
               offeredSlots: [],
               disqualificationReason: null,
               bookedSlot: null,

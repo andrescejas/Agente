@@ -98,12 +98,14 @@ export class FirestoreAgentStore implements AgentStore {
               updatedAtIso: input.nowIso,
             };
           } else {
-            // Reapertura automática de nueva consulta tras cierre previo (BOOKED / DISQUALIFIED)
+            // Reapertura automática de nueva consulta tras cierre previo (BOOKED / DISQUALIFIED):
+            // limpia datos del caso anterior pero conserva fullName si ya conocemos a la persona.
+            const preservedName = current.collectedData.fullName;
             conversation = {
               ...current,
               mode: input.initialMode,
               fsmState: 'INTAKE',
-              collectedData: {},
+              collectedData: preservedName ? { fullName: preservedName } : {},
               offeredSlots: [],
               disqualificationReason: null,
               bookedSlot: null,
