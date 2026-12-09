@@ -52,6 +52,16 @@ export function isShortCourtesyMessage(text: string): boolean {
 }
 
 /**
+ * Extrae el primer nombre del usuario (si existe) para personalizar respuestas fijas.
+ */
+export function getFirstName(data: CollectedData): string | null {
+  const raw = data.fullName;
+  if (typeof raw !== 'string') return null;
+  const first = raw.trim().split(/\s+/)[0];
+  return first && first.length >= 2 ? first : null;
+}
+
+/**
  * Fusiona solo los campos declarados en tenant.intakeFields y valida opciones enum
  * para evitar que el LLM inyecte valores fuera de contrato.
  */
@@ -157,13 +167,15 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       : undefined;
 
     if (selected) {
+      const firstName = getFirstName(mergedData);
+      const namePrefix = firstName ? `, ${firstName}` : '';
       const tzLabel = tenant.businessHours.timezone.startsWith('America/Argentina/')
         ? 'hora Argentina'
         : tenant.businessHours.timezone;
       const confirmationText =
         tenant.bookingMode === 'direct'
-          ? `Perfecto, quedó confirmada tu consulta para el ${selected.label} hs (${tzLabel}).`
-          : `Perfecto, dejamos pre-reservado el horario ${selected.label} hs (${tzLabel}). El estudio te confirmará la cita a la brevedad.`;
+          ? `Perfecto${namePrefix}, quedó confirmada tu consulta para el ${selected.label} hs (${tzLabel}).`
+          : `Perfecto${namePrefix}, dejamos pre-reservado el horario ${selected.label} hs (${tzLabel}). El estudio te confirmará la cita a la brevedad.`;
 
       return {
         nextConversation: {
@@ -290,6 +302,9 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
     };
   }
 
+  const firstName = getFirstName(mergedData);
+  const thanksPrefix = firstName ? `Gracias por la información, ${firstName}.` : 'Gracias por la información.';
+
   return {
     nextConversation: {
       ...conversation,
@@ -299,7 +314,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       updatedAtIso: nowIso,
     },
     outbound: {
-      text: 'Gracias por la información. Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:',
+      text: `${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
       buttons: slots.map((s) => ({ id: s.slotId, title: s.label })),
     },
     sideEffect: { type: 'NONE' },

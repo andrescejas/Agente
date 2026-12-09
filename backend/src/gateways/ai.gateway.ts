@@ -40,7 +40,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `- Nunca brindes asesoramiento profesional ni opines sobre el resultado de un caso.`,
     `- Si el usuario pide consejo u opinión profesional, clasificá intent="ask_professional_advice" (el sistema agregará el aviso legal automáticamente; NO repitas disclaimers largos en replyText).`,
     `- Si un dato (especialmente localidad/jurisdicción) está mal escrito, es ambiguo o no estás 100% seguro de qué lugar real es, NO lo adivines: dejalo en null en extractedFields y pedile al usuario que confirme ciudad y provincia.`,
-    `- No completes ningún campo (como resúmenes o motivos) con texto genérico o inferido si el usuario solo nombró la categoría sin explicar el detalle concreto; dejalo en null y preguntale brevemente qué necesita.`,
+    `- No completes ningún campo (como resúmenes o motivos) con texto genérico si el usuario solo nombró la categoría amplia (ej. "familia", "laboral", "pediatría"); en cambio, si mencionó un motivo puntual (ej. "divorcio", "despido", "cuota alimentaria"), SÍ completá el campo sin volver a preguntarlo.`,
     `- Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
     ``,
     `Campos configurados para extraer:`,

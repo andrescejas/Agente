@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { AgentTurnOutput, CollectedData, OfferedSlot, TenantConfig } from '@agente/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { isShortCourtesyMessage, processConversationTurn } from '../../domain/fsm.js';
+import { getFirstName, isShortCourtesyMessage, processConversationTurn } from '../../domain/fsm.js';
 import { computeAvailableSlots } from '../../domain/slots.js';
 import type { AiGateway } from '../../gateways/ai.gateway.js';
 import type { CalendarGateway } from '../../gateways/calendar.gateway.js';
@@ -107,8 +107,10 @@ export async function registerWorkerRoutes(
         (conversation.fsmState === 'BOOKED' || conversation.fsmState === 'DISQUALIFIED') &&
         pendingMessages.every((m) => isShortCourtesyMessage(m.content))
       ) {
-        const courtesyReply =
-          '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
+        const firstName = getFirstName(conversation.collectedData);
+        const courtesyReply = firstName
+          ? `¡De nada, ${firstName}! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.`
+          : '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
         const sent = await deps.whatsapp.sendText(
           phoneNumberId,
           conversation.contactPhoneE164,

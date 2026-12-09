@@ -36,7 +36,7 @@ async function main() {
     handoffDelaySec: 0,
     urgentAlertContact: process.env.PILOT_URGENT_CONTACT || undefined,
   });
-  tenant.debounceSec = Number(process.env.LOCAL_DEBOUNCE_SEC ?? 5);
+  tenant.debounceSec = Number(process.env.LOCAL_DEBOUNCE_SEC ?? 3);
   store.seedTenant(tenant, phoneNumberId);
   await store.saveCalendarCredentials(tenant.tenantId, {
     refreshToken: 'local_mock_refresh',
