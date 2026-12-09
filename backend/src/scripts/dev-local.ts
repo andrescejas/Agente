@@ -34,9 +34,9 @@ async function main() {
     acceptedAreas: ['laboral', 'familia', 'sucesiones'],
     bookingMode: 'pre_booking',
     handoffDelaySec: 0,
-    urgentAlertContact: '+5491199998888',
+    urgentAlertContact: process.env.PILOT_URGENT_CONTACT || undefined,
   });
-  tenant.debounceSec = Number(process.env.LOCAL_DEBOUNCE_SEC ?? 2);
+  tenant.debounceSec = Number(process.env.LOCAL_DEBOUNCE_SEC ?? 5);
   store.seedTenant(tenant, phoneNumberId);
   await store.saveCalendarCredentials(tenant.tenantId, {
     refreshToken: 'local_mock_refresh',

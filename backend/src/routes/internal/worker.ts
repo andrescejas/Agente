@@ -270,28 +270,42 @@ export async function registerWorkerRoutes(
 
           if (tenant.urgentAlertContact) {
             const tag = bookingMode === 'direct' ? '[CITA CONFIRMADA]' : '[PRE-RESERVA]';
-            await deps.whatsapp.sendText(
-              phoneNumberId,
-              tenant.urgentAlertContact,
-              `${tag} ${slot.label}\n${formatLeadSummary(
-                conversation.contactPhoneE164,
-                turnResult.nextConversation.collectedData,
-              )}`,
-            );
+            try {
+              await deps.whatsapp.sendText(
+                phoneNumberId,
+                tenant.urgentAlertContact,
+                `${tag} ${slot.label}\n${formatLeadSummary(
+                  conversation.contactPhoneE164,
+                  turnResult.nextConversation.collectedData,
+                )}`,
+              );
+            } catch (alertErr) {
+              request.log.warn(
+                { err: alertErr, urgentAlertContact: tenant.urgentAlertContact },
+                'No se pudo enviar la alerta de cita al abogado (no bloquea confirmación al cliente)',
+              );
+            }
           }
         }
       } else if (
         turnResult.sideEffect.type === 'NOTIFY_LAWYER_URGENT' &&
         tenant.urgentAlertContact
       ) {
-        await deps.whatsapp.sendText(
-          phoneNumberId,
-          tenant.urgentAlertContact,
-          `[URGENTE] ${turnResult.sideEffect.reason}\n${formatLeadSummary(
-            conversation.contactPhoneE164,
-            turnResult.nextConversation.collectedData,
-          )}`,
-        );
+        try {
+          await deps.whatsapp.sendText(
+            phoneNumberId,
+            tenant.urgentAlertContact,
+            `[URGENTE] ${turnResult.sideEffect.reason}\n${formatLeadSummary(
+              conversation.contactPhoneE164,
+              turnResult.nextConversation.collectedData,
+            )}`,
+          );
+        } catch (alertErr) {
+          request.log.warn(
+            { err: alertErr, urgentAlertContact: tenant.urgentAlertContact },
+            'No se pudo enviar la alerta urgente al abogado',
+          );
+        }
       }
 
       const sent =
