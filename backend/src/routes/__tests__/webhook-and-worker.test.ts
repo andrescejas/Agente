@@ -522,4 +522,96 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(after.fsmState).toBe('HANDOFF_HUMAN');
     expect(after.collectedData.fullName).toBe('Andrés Cejas');
   });
+
+  it('evita lost update: preserva debounceVersion si llega un mensaje nuevo mientras corre Gemini', async () => {
+    const { store } = setup({
+      extractedFields: {},
+      intent: 'provide_info',
+      selectedSlotId: null,
+      replyText: 'ok',
+    });
+
+    const nowIso = '2026-12-09T16:25:00-03:00';
+    // 1. Entra mensaje 1 ("Andrés Cejas") -> debounceVersion = 1
+    const s1 = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990000',
+      contactPhoneE164: '+5491199990000',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.lu1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Andrés Cejas',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    // 2. Worker adquiere lock con foto vieja (debounceVersion = 1)
+    const lock1 = await store.acquireProcessingLock({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990000',
+      expectedDebounceVersion: s1.conversation.debounceVersion,
+      leaseSeconds: 45,
+      nowIso,
+    });
+    expect(lock1.acquired).toBe(true);
+    if (!lock1.acquired) return;
+
+    // 3. Mientras Gemini corre, entra mensaje 2 ("Motivo divorcio") -> debounceVersion sube a 2
+    const s2 = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990000',
+      contactPhoneE164: '+5491199990000',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.lu2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Motivo divorcio',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+    expect(s2.conversation.debounceVersion).toBe(2);
+
+    // 4. Worker commitea resultado del turno 1 (cuya foto tenía debounceVersion = 1)
+    await store.commitTurnResult({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990000',
+      nextConversation: {
+        ...lock1.conversation,
+        collectedData: { fullName: 'Andrés Cejas' },
+      },
+      processedMessageIds: ['wamid.lu1'],
+      outboundMessage: {
+        messageId: 'out.lu1',
+        direction: 'OUT',
+        sender: 'BOT',
+        type: 'TEXT',
+        content: 'Mucho gusto, Andrés.',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      auditEvent: { type: 'FSM_INTAKE', detail: {}, createdAtIso: nowIso },
+    });
+
+    // 5. La tarea del mensaje 2 (expectedDebounceVersion = 2) DEBE adquirir lock y procesar "Motivo divorcio"
+    const lock2 = await store.acquireProcessingLock({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990000',
+      expectedDebounceVersion: 2,
+      leaseSeconds: 45,
+      nowIso,
+    });
+    expect(lock2.acquired).toBe(true);
+    if (lock2.acquired) {
+      expect(lock2.pendingMessages.map((m) => m.content)).toEqual(['Motivo divorcio']);
+    }
+  });
 });

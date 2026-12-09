@@ -202,8 +202,17 @@ export class FirestoreAgentStore implements AgentStore {
     const auditRef = tenantRef.collection('auditLogs').doc();
 
     const batch = this.db.batch();
-    batch.set(convRef, {
-      ...input.nextConversation,
+    // Usar update sin tocar debounceVersion/inactivityVersion para evitar lost updates
+    // si llega un mensaje nuevo mientras el LLM está procesando el turno actual.
+    batch.update(convRef, {
+      mode: input.nextConversation.mode,
+      fsmState: input.nextConversation.fsmState,
+      collectedData: input.nextConversation.collectedData,
+      offeredSlots: input.nextConversation.offeredSlots,
+      disqualificationReason: input.nextConversation.disqualificationReason,
+      bookedSlot: input.nextConversation.bookedSlot,
+      privacyNoticeSent: input.nextConversation.privacyNoticeSent,
+      updatedAtIso: input.nextConversation.updatedAtIso,
       processingLockUntilIso: null,
     });
 

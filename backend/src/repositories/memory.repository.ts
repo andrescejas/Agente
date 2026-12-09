@@ -158,8 +158,15 @@ export class InMemoryAgentStore implements AgentStore {
 
   async commitTurnResult(input: CommitTurnInput): Promise<void> {
     const key = this.convKey(input.tenantId, input.conversationId);
+    const latest = this.conversations.get(key);
     this.conversations.set(key, {
       ...input.nextConversation,
+      debounceVersion: latest
+        ? Math.max(latest.debounceVersion, input.nextConversation.debounceVersion)
+        : input.nextConversation.debounceVersion,
+      inactivityVersion: latest
+        ? Math.max(latest.inactivityVersion, input.nextConversation.inactivityVersion)
+        : input.nextConversation.inactivityVersion,
       processingLockUntilIso: null,
     });
     const msgMap = this.messages.get(key) ?? new Map<string, Message>();
