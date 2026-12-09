@@ -157,10 +157,13 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       : undefined;
 
     if (selected) {
+      const tzLabel = tenant.businessHours.timezone.startsWith('America/Argentina/')
+        ? 'hora Argentina'
+        : tenant.businessHours.timezone;
       const confirmationText =
         tenant.bookingMode === 'direct'
-          ? `Perfecto, quedó confirmada tu consulta para el ${selected.label} (${tenant.businessHours.timezone}).`
-          : `Perfecto, dejamos pre-reservado el horario ${selected.label}. El estudio te confirmará la cita a la brevedad.`;
+          ? `Perfecto, quedó confirmada tu consulta para el ${selected.label} hs (${tzLabel}).`
+          : `Perfecto, dejamos pre-reservado el horario ${selected.label} hs (${tzLabel}). El estudio te confirmará la cita a la brevedad.`;
 
       return {
         nextConversation: {
