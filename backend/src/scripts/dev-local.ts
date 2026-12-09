@@ -58,12 +58,19 @@ async function main() {
 
   let appRef: ReturnType<typeof buildServer>;
 
-  const tasks = new LocalTimerTasksGateway(async (payload) => {
+  const runLocalTask = async (payload: Parameters<LocalTimerTasksGateway['enqueueTurnTask']>[0], attempt = 1) => {
     const res = await appRef.inject({
       method: 'POST',
       url: '/internal/tasks/process-turn',
       payload,
     });
+    if (res.statusCode === 429 && attempt < 5) {
+      // Simula el backoff automático de Cloud Tasks cuando el lock está ocupado
+      setTimeout(() => {
+        void runLocalTask(payload, attempt + 1);
+      }, 3000);
+      return;
+    }
     if (!useRealMeta && res.statusCode === 200) {
       const latest = mockWa.sent[mockWa.sent.length - 1];
       if (latest) {
@@ -76,7 +83,9 @@ async function main() {
         }
       }
     }
-  });
+  };
+
+  const tasks = new LocalTimerTasksGateway((payload) => runLocalTask(payload, 1));
 
   appRef = buildServer({
     env,

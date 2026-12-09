@@ -6,7 +6,7 @@ import { buildSystemPrompt, type AiGateway, type AnalyzeTurnInput } from './ai.g
  * (https://aistudio.google.com/apikey) sin necesidad de proyecto GCP ni billing.
  */
 export class GeminiApiKeyGateway implements AiGateway {
-  private readonly fallbackModels = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+  private readonly fallbackModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
   constructor(
     private readonly apiKey: string,
