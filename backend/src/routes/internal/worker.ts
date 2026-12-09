@@ -102,49 +102,54 @@ export async function registerWorkerRoutes(
 
       const { conversation, pendingMessages } = lockResult;
 
-      // Atajo determinístico para cortesías breves ("gracias", "dale", "ok") tras cerrar/agendar
-      if (
-        (conversation.fsmState === 'BOOKED' || conversation.fsmState === 'DISQUALIFIED') &&
-        pendingMessages.every((m) => isShortCourtesyMessage(m.content))
-      ) {
-        const firstName = getFirstName(conversation.collectedData);
-        const courtesyReply = firstName
-          ? `¡De nada, ${firstName}! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.`
-          : '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
-        const sent = await deps.whatsapp.sendText(
-          phoneNumberId,
-          conversation.contactPhoneE164,
-          courtesyReply,
-        );
-        await deps.store.commitTurnResult({
-          tenantId,
-          conversationId,
-          nextConversation: {
-            ...conversation,
-            mode: 'CLOSED',
-            updatedAtIso: nowIso,
-          },
-          processedMessageIds: pendingMessages.map((m) => m.messageId),
-          outboundMessage: {
-            messageId: sent.messageId,
-            direction: 'OUT',
-            sender: 'BOT',
-            type: 'TEXT',
-            content: courtesyReply,
-            processed: true,
-            createdAtIso: nowIso,
-          },
-          auditEvent: {
-            type: 'COURTESY_AFTER_CLOSE',
-            detail: { state: conversation.fsmState },
-            createdAtIso: nowIso,
-          },
-        });
-        return reply.code(200).send({
-          status: 'processed',
-          nextState: conversation.fsmState,
-          sideEffect: 'NONE',
-        });
+      // Atajo determinístico para cortesías breves o botones vencidos tras cerrar/agendar
+      if (conversation.fsmState === 'BOOKED' || conversation.fsmState === 'DISQUALIFIED') {
+        const onlyExpiredButtons = pendingMessages.every((m) => m.type === 'INTERACTIVE');
+        const onlyCourtesy = pendingMessages.every((m) => isShortCourtesyMessage(m.content));
+
+        if (onlyExpiredButtons || onlyCourtesy) {
+          const firstName = getFirstName(conversation.collectedData);
+          const replyText = onlyExpiredButtons
+            ? 'Ese botón de horario ya no está activo. Si necesitás iniciar otra consulta, escribinos tu mensaje por acá.'
+            : firstName
+              ? `¡De nada, ${firstName}! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.`
+              : '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
+
+          const sent = await deps.whatsapp.sendText(
+            phoneNumberId,
+            conversation.contactPhoneE164,
+            replyText,
+          );
+          await deps.store.commitTurnResult({
+            tenantId,
+            conversationId,
+            nextConversation: {
+              ...conversation,
+              mode: 'CLOSED',
+              updatedAtIso: nowIso,
+            },
+            processedMessageIds: pendingMessages.map((m) => m.messageId),
+            outboundMessage: {
+              messageId: sent.messageId,
+              direction: 'OUT',
+              sender: 'BOT',
+              type: 'TEXT',
+              content: replyText,
+              processed: true,
+              createdAtIso: nowIso,
+            },
+            auditEvent: {
+              type: onlyExpiredButtons ? 'EXPIRED_BUTTON_AFTER_CLOSE' : 'COURTESY_AFTER_CLOSE',
+              detail: { state: conversation.fsmState },
+              createdAtIso: nowIso,
+            },
+          });
+          return reply.code(200).send({
+            status: 'processed',
+            nextState: conversation.fsmState,
+            sideEffect: 'NONE',
+          });
+        }
       }
 
       // Atajo determinístico para clics en botones de horarios (0 llamadas al LLM)

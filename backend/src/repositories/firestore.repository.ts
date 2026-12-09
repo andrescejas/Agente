@@ -84,8 +84,11 @@ export class FirestoreAgentStore implements AgentStore {
       } else {
         const current = ConversationSchema.parse(convSnap.data());
         if (current.mode === 'CLOSED') {
-          if (isShortCourtesyMessage(input.message.content)) {
-            // Cortesía tras cierre: mantener estado/cita intactos para que el Worker responda "De nada" y vuelva a CLOSED
+          if (
+            input.message.type === 'INTERACTIVE' ||
+            isShortCourtesyMessage(input.message.content)
+          ) {
+            // Cortesía o botón vencido tras cierre: mantener estado/cita intactos para respuesta corta sin reabrir INTAKE
             conversation = {
               ...current,
               mode: 'BOT',

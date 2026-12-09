@@ -381,4 +381,72 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(after.fsmState).toBe('BOOKED');
     expect(after.collectedData.fullName).toBe('Andrés Cejas');
   });
+
+  it('no reabre INTAKE si el usuario toca un botón viejo tras BOOKED', async () => {
+    const { app, store, whatsapp, analyzeTurn } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'no debería usarse',
+    });
+
+    const nowIso = '2026-12-09T16:00:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491177777777',
+      contactPhoneE164: '+5491177777777',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.b1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta inicial',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const bookedConv = store.conversations.get('estudio_lopez::wa_5491177777777')!;
+    store.conversations.set('estudio_lopez::wa_5491177777777', {
+      ...bookedConv,
+      mode: 'CLOSED',
+      fsmState: 'BOOKED',
+      collectedData: { fullName: 'Andrés Cejas' },
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491177777777',
+      contactPhoneE164: '+5491177777777',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.b2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'INTERACTIVE',
+        content: '[BUTTON:slot_2] Mié 09/12 17:15',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491177777777',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+    expect(whatsapp.sent[0]?.body).toContain('ya no está activo');
+    expect(store.conversations.get('estudio_lopez::wa_5491177777777')?.fsmState).toBe('BOOKED');
+  });
 });

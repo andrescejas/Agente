@@ -61,6 +61,16 @@ export async function registerWhatsAppWebhookRoutes(
     const nowIso = new Date().toISOString();
 
     for (const ev of events) {
+      // Descartar reintentos obsoletos de Meta (> 2 minutos) para no contaminar un flujo activo
+      const msgAgeMs = Date.now() - new Date(ev.timestampIso).getTime();
+      if (deps.env.NODE_ENV !== 'test' && msgAgeMs > 120_000) {
+        request.log.info(
+          { messageId: ev.messageId, msgAgeSec: Math.round(msgAgeMs / 1000) },
+          'Webhook obsoleto de Meta ignorado (>120s)',
+        );
+        continue;
+      }
+
       const route = await deps.store.resolveChannelRoute(`wa_${ev.phoneNumberId}`);
       if (!route) {
         request.log.warn({ phoneNumberId: ev.phoneNumberId }, 'Canal sin tenant configurado');

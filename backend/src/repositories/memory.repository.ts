@@ -64,7 +64,7 @@ export class InMemoryAgentStore implements AgentStore {
 
     const conversation: Conversation = existingConv
       ? existingConv.mode === 'CLOSED'
-        ? isShortCourtesyMessage(input.message.content)
+        ? input.message.type === 'INTERACTIVE' || isShortCourtesyMessage(input.message.content)
           ? {
               ...existingConv,
               mode: 'BOT',
