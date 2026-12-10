@@ -106,7 +106,7 @@ export function createLegalArTenantConfig(input: CreateLegalArTenantInput): Tena
     },
     bookingMode: input.bookingMode ?? 'pre_booking',
     handoffDelaySec: input.handoffDelaySec ?? 0,
-    debounceSec: 8,
+    debounceSec: 3,
     urgentAlertContact: input.urgentAlertContact,
     active: true,
   });

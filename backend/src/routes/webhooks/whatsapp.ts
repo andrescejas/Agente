@@ -141,7 +141,7 @@ export async function registerWhatsAppWebhookRoutes(
           conversationId,
           phoneNumberId: ev.phoneNumberId,
           expectedDebounceVersion: saved.conversation.debounceVersion,
-          delaySeconds: tenant.debounceSec,
+          delaySeconds: ev.buttonReplyId ? 0 : tenant.debounceSec,
         });
       }
     }

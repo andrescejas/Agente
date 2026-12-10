@@ -61,7 +61,7 @@ export const TenantConfigSchema = z.object({
   businessHours: BusinessHoursSchema,
   bookingMode: BookingModeSchema.default('pre_booking'),
   handoffDelaySec: z.number().int().min(0).max(1800).default(0),
-  debounceSec: z.number().int().min(2).max(30).default(8),
+  debounceSec: z.number().int().min(2).max(30).default(3),
   urgentAlertContact: z.string().optional(),
   active: z.boolean().default(true),
 });
