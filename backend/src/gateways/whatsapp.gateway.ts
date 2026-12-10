@@ -132,21 +132,36 @@ export class MetaWhatsAppGateway implements WhatsAppGateway {
 
   private async postMessage(phoneNumberId: string, payload: Record<string, unknown>): Promise<string> {
     const url = `https://graph.facebook.com/${this.graphVersion}/${phoneNumberId}/messages`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        ...payload,
-      }),
-    });
 
+    const sendReq = (bodyPayload: Record<string, unknown>) =>
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          ...bodyPayload,
+        }),
+      });
+
+    let res = await sendReq(payload);
+
+    // Workaround estándar Argentina: WhatsApp entrega "549..." en webhooks,
+    // pero cuentas de prueba en Meta suelen registrar el número sin el "9" ("54...").
     if (!res.ok) {
       const errBody = await res.text();
-      throw new Error(`Meta WhatsApp API error (${res.status}): ${errBody}`);
+      const to = typeof payload.to === 'string' ? payload.to : '';
+      if (res.status === 400 && errBody.includes('131030') && /^549\d{10}$/.test(to)) {
+        res = await sendReq({ ...payload, to: `54${to.slice(3)}` });
+        if (!res.ok) {
+          const retryErr = await res.text();
+          throw new Error(`Meta WhatsApp API error (${res.status}): ${retryErr}`);
+        }
+      } else {
+        throw new Error(`Meta WhatsApp API error (${res.status}): ${errBody}`);
+      }
     }
 
     const json = (await res.json()) as { messages?: Array<{ id?: string }> };

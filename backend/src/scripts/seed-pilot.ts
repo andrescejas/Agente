@@ -36,6 +36,7 @@ async function main() {
     initializeApp({ credential: applicationDefault(), projectId });
   }
   const db = getFirestore();
+  db.settings({ ignoreUndefinedProperties: true });
 
   const tenantConfig = createLegalArTenantConfig({
     tenantId,

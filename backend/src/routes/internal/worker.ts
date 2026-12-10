@@ -33,11 +33,17 @@ export interface WorkerRouteDeps {
 const AUDIO_MARKER_RE = /^\[AUDIO:([^\]]+)\]$/;
 const BUTTON_MARKER_RE = /^\[BUTTON:([^\]]+)\]/;
 
-function formatLeadSummary(contactPhoneE164: string, data: CollectedData): string {
+function formatLeadSummary(
+  contactPhoneE164: string,
+  data: CollectedData,
+  intakeFields?: TenantConfig['intakeFields'],
+): string {
+  const labelByKey = new Map((intakeFields ?? []).map((f) => [f.key, f.label]));
   const lines = [`Teléfono: ${contactPhoneE164}`];
   for (const [k, v] of Object.entries(data)) {
     if (v !== null && v !== undefined && v !== '') {
-      lines.push(`- ${k}: ${String(v)}`);
+      const label = labelByKey.get(k) ?? k;
+      lines.push(`- ${label}: ${String(v)}`);
     }
   }
   return lines.join('\n');
@@ -290,6 +296,7 @@ export async function registerWorkerRoutes(
             const description = formatLeadSummary(
               conversation.contactPhoneE164,
               turnResult.nextConversation.collectedData,
+              tenant.intakeFields,
             );
             const created = await deps.calendar.createEvent(creds, {
               summary,
@@ -350,6 +357,7 @@ export async function registerWorkerRoutes(
                 `${tag} ${slot.label}\n${formatLeadSummary(
                   conversation.contactPhoneE164,
                   turnResult.nextConversation.collectedData,
+                  tenant.intakeFields,
                 )}`,
               );
             } catch (alertErr) {
@@ -371,6 +379,7 @@ export async function registerWorkerRoutes(
             `[URGENTE] ${turnResult.sideEffect.reason}\n${formatLeadSummary(
               conversation.contactPhoneE164,
               turnResult.nextConversation.collectedData,
+              tenant.intakeFields,
             )}`,
           );
         } catch (alertErr) {

@@ -27,6 +27,12 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     })
     .join('\n');
 
+  const broadCategoryOptions = tenant.intakeFields
+    .filter((f) => f.type === 'enum' && f.options && f.options.length > 2)
+    .flatMap((f) => f.options ?? []);
+  const categoriesHint =
+    broadCategoryOptions.length > 0 ? ` (${broadCategoryOptions.join(', ')})` : '';
+
   const offeredSlotsText =
     conversation.fsmState === 'OFFERING_SLOTS'
       ? `\nHorarios ofrecidos actualmente (NO inventes otros): ${JSON.stringify(conversation.offeredSlots)}`
@@ -40,7 +46,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `- Nunca brindes asesoramiento profesional ni opines sobre el resultado de un caso.`,
     `- Si el usuario pide consejo u opinión profesional, clasificá intent="ask_professional_advice" (el sistema agregará el aviso legal automáticamente; NO repitas disclaimers largos en replyText).`,
     `- Si un dato (especialmente localidad/jurisdicción) está mal escrito, es ambiguo o no estás 100% seguro de qué lugar real es, NO lo adivines: dejalo en null en extractedFields y pedile al usuario que confirme ciudad y provincia.`,
-    `- No completes ningún campo (como resúmenes o motivos) con texto genérico si el usuario solo nombró la categoría amplia (ej. "familia", "laboral", "pediatría"); en cambio, si mencionó un motivo puntual (ej. "divorcio", "despido", "cuota alimentaria"), SÍ completá el campo sin volver a preguntarlo.`,
+    `- NUNCA completes un campo de resumen/motivo (como "summary") con texto genérico que solo repita la categoría amplia${categoriesHint} (ej. "Consulta por un accidente", "Tema laboral", "Consulta de familia"). Si el usuario solo nombró una categoría amplia sin detalle concreto, dejá ese campo en null y pedí UNA sola aclaración breve y práctica según el rubro. En cambio, si el usuario ya dio un motivo concreto (ej. "accidente de tránsito", "divorcio", "despido", "vacuna antirrábica"), SÍ completá el campo sin volver a preguntarlo.`,
     `- Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
     ``,
     `Campos configurados para extraer:`,
@@ -73,6 +79,7 @@ export class VertexAiGateway implements AiGateway {
     this.vertex = new VertexAI({
       project: config.projectId,
       location: config.location,
+      ...(config.location === 'global' ? { apiEndpoint: 'aiplatform.googleapis.com' } : {}),
     });
   }
 

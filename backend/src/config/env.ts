@@ -7,9 +7,11 @@ export const EnvSchema = z.object({
 
   // GCP
   GCP_PROJECT_ID: z.string().min(1).default('agente-dev'),
-  GCP_LOCATION: z.string().min(1).default('southamerica-east1'),
-  VERTEX_LOCATION: z.string().min(1).default('us-central1'),
-  VERTEX_MODEL: z.string().min(1).default('gemini-3.8-flash'),
+  GCP_LOCATION: z.string().min(1).default('us-central1'),
+  VERTEX_LOCATION: z.string().min(1).default('global'),
+  VERTEX_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
+  GEMINI_API_KEY: z.string().default(''),
+  CONTACT_RATE_LIMIT_PER_HOUR: z.coerce.number().int().positive().default(25),
 
   // Cloud Tasks -> Worker OIDC
   CLOUD_TASKS_QUEUE: z.string().min(1).default('conversation-turns'),

@@ -76,10 +76,36 @@ export async function registerCalendarOAuthRoutes(
       calendarId: 'primary',
     });
 
-    return reply.code(200).send({
-      ok: true,
-      tenantId,
-      message: 'Google Calendar conectado correctamente.',
-    });
+    const panelOrigin =
+      deps.env.CORS_ALLOWED_ORIGINS.split(',')
+        .map((s) => s.trim())
+        .find((s) => s.startsWith('http')) ?? 'http://localhost:5173';
+    const settingsUrl = `${panelOrigin.replace(/\/$/, '')}/settings?calendar=connected`;
+
+    return reply
+      .code(200)
+      .type('text/html; charset=utf-8')
+      .send(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Calendar Conectado</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 32px; max-width: 420px; text-align: center; }
+    h1 { margin: 0 0 12px; font-size: 20px; color: #4ade80; }
+    p { margin: 0 0 24px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+    a { display: inline-block; background: #0ea5e9; color: #082f49; text-decoration: none; font-weight: 700; padding: 10px 20px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Google Calendar conectado</h1>
+    <p>Tu agenda quedó vinculada correctamente con el asistente virtual.</p>
+    <a href="${settingsUrl}">Volver al panel</a>
+  </div>
+</body>
+</html>`);
   });
 }

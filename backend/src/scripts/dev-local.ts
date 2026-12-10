@@ -2,7 +2,11 @@ import { createLegalArTenantConfig } from '@agente/shared';
 import { z } from 'zod';
 import { loadEnv } from '../config/env.js';
 import type { AiGateway } from '../gateways/ai.gateway.js';
-import { InMemoryCalendarGateway } from '../gateways/calendar.gateway.js';
+import {
+  GoogleCalendarGateway,
+  InMemoryCalendarGateway,
+  type CalendarGateway,
+} from '../gateways/calendar.gateway.js';
 import { GeminiApiKeyGateway, OfflineDemoAiGateway } from '../gateways/gemini-apikey.gateway.js';
 import { LocalTimerTasksGateway } from '../gateways/tasks.gateway.js';
 import {
@@ -38,12 +42,21 @@ async function main() {
   });
   tenant.debounceSec = Number(process.env.LOCAL_DEBOUNCE_SEC ?? 3);
   store.seedTenant(tenant, phoneNumberId);
-  await store.saveCalendarCredentials(tenant.tenantId, {
-    refreshToken: 'local_mock_refresh',
-    calendarId: 'primary',
-  });
+  const useRealCalendar = Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET);
+  const calendar: CalendarGateway = useRealCalendar
+    ? new GoogleCalendarGateway({
+        clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+        clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+        redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI,
+      })
+    : new InMemoryCalendarGateway();
 
-  const calendar = new InMemoryCalendarGateway();
+  if (!useRealCalendar) {
+    await store.saveCalendarCredentials(tenant.tenantId, {
+      refreshToken: 'local_mock_refresh',
+      calendarId: 'primary',
+    });
+  }
 
   const geminiApiKey = process.env.GEMINI_API_KEY;
   const ai: AiGateway = geminiApiKey
@@ -350,6 +363,7 @@ async function main() {
   console.log(`  @agente DEV LOCAL escuchando en http://localhost:${env.PORT}`);
   console.log(`  IA activa: ${geminiApiKey ? 'Gemini real (GEMINI_API_KEY)' : 'OfflineDemoAiGateway (poné GEMINI_API_KEY en .env para IA real)'}`);
   console.log(`  WhatsApp:  ${useRealMeta ? 'Meta Cloud API REAL' : 'Simulador local (usá pnpm --filter @agente/backend run dev:chat)'}`);
+  console.log(`  Calendar:  ${useRealCalendar ? 'Google Calendar OAuth REAL (conectá en http://localhost:5173/settings)' : 'InMemoryCalendarGateway (mock local)'}`);
   console.log(`  Tenant:    ${tenant.displayName} (áreas: laboral, familia, sucesiones)`);
   console.log('======================================================\n');
 }

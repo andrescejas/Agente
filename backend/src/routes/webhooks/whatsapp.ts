@@ -23,6 +23,21 @@ export async function registerWhatsAppWebhookRoutes(
   app: FastifyInstance,
   deps: WhatsAppWebhookDeps,
 ): Promise<void> {
+  // Rate limit por contacto en ventana deslizante de 1 hora (anti-spam / anti-bucle de costos)
+  const contactHits = new Map<string, number[]>();
+  const RATE_WINDOW_MS = 60 * 60 * 1000;
+
+  function isContactRateLimited(key: string, nowMs: number, limit: number): boolean {
+    const timestamps = (contactHits.get(key) ?? []).filter((ts) => nowMs - ts < RATE_WINDOW_MS);
+    if (timestamps.length >= limit) {
+      contactHits.set(key, timestamps);
+      return true;
+    }
+    timestamps.push(nowMs);
+    contactHits.set(key, timestamps);
+    return false;
+  }
+
   // Parser encapsulado para capturar los bytes exactos del body (necesario para HMAC)
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
     const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
@@ -79,6 +94,21 @@ export async function registerWhatsAppWebhookRoutes(
 
       const tenant = await deps.store.getTenantConfig(route.tenantId);
       if (!tenant || !tenant.active) {
+        continue;
+      }
+
+      if (
+        deps.env.NODE_ENV !== 'test' &&
+        isContactRateLimited(
+          `${tenant.tenantId}:${ev.fromE164}`,
+          Date.now(),
+          deps.env.CONTACT_RATE_LIMIT_PER_HOUR,
+        )
+      ) {
+        request.log.warn(
+          { tenantId: tenant.tenantId, from: ev.fromE164 },
+          'Rate limit por contacto excedido; mensaje ignorado para proteger cuota de IA',
+        );
         continue;
       }
 

@@ -65,7 +65,8 @@ export function createLegalArTenantConfig(input: CreateLegalArTenantInput): Tena
       {
         key: 'summary',
         label: 'Resumen del hecho',
-        description: 'Resumen breve en 1-2 oraciones de lo ocurrido.',
+        description:
+          'Motivo concreto del caso en 1-2 oraciones (NO repetir solo el nombre del área ni frases vacías como "consulta por un accidente"; ej. especificar accidente de tránsito vs laboral/ART, divorcio, despido, etc.).',
         type: 'string',
         required: true,
       },

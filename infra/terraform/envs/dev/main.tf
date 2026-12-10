@@ -26,12 +26,21 @@ resource "google_project_service" "apis" {
   disable_on_destroy = false
 }
 
-# 2. Artifact Registry para imágenes Docker
+# 2. Artifact Registry para imágenes Docker (limpieza automática para quedar < 0.5 GB gratis)
 resource "google_artifact_registry_repository" "docker" {
   location      = var.region
   repository_id = "agente"
   format        = "DOCKER"
-  depends_on    = [google_project_service.apis]
+
+  cleanup_policies {
+    id     = "keep-latest-2"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 2
+    }
+  }
+
+  depends_on = [google_project_service.apis]
 }
 
 # 3. Cloud Firestore (Native Mode + PITR 7 días)
@@ -148,7 +157,7 @@ resource "google_cloud_run_v2_service" "worker" {
 
     scaling {
       min_instance_count = 0
-      max_instance_count = 5
+      max_instance_count = 2
     }
 
     containers {
@@ -211,7 +220,7 @@ resource "google_cloud_run_v2_service" "api" {
 
     scaling {
       min_instance_count = 0
-      max_instance_count = 5
+      max_instance_count = 2
     }
 
     containers {
@@ -251,6 +260,10 @@ resource "google_cloud_run_v2_service" "api" {
       env {
         name  = "WORKER_SERVICE_ACCOUNT_EMAIL"
         value = google_service_account.tasks_sa.email
+      }
+      env {
+        name  = "CORS_ALLOWED_ORIGINS"
+        value = "https://${var.project_id}.web.app,https://${var.project_id}.firebaseapp.com"
       }
     }
   }

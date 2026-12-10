@@ -9,6 +9,7 @@ import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { loadEnv, type AppEnv } from './config/env.js';
 import { VertexAiGateway, type AiGateway } from './gateways/ai.gateway.js';
+import { GeminiApiKeyGateway } from './gateways/gemini-apikey.gateway.js';
 import { GoogleCalendarGateway, type CalendarGateway } from './gateways/calendar.gateway.js';
 import {
   CloudTasksGateway,
@@ -124,6 +125,7 @@ function createProductionDeps(env: AppEnv): ServerDeps {
     initializeApp({ credential: applicationDefault(), projectId: env.GCP_PROJECT_ID });
   }
   const db = getFirestore();
+  db.settings({ ignoreUndefinedProperties: true });
   const store = new FirestoreAgentStore(db);
 
   const tasks: TasksGateway =
@@ -137,11 +139,13 @@ function createProductionDeps(env: AppEnv): ServerDeps {
         })
       : new InMemoryTasksGateway();
 
-  const ai = new VertexAiGateway({
-    projectId: env.GCP_PROJECT_ID,
-    location: env.VERTEX_LOCATION,
-    model: env.VERTEX_MODEL,
-  });
+  const ai: AiGateway = env.GEMINI_API_KEY
+    ? new GeminiApiKeyGateway(env.GEMINI_API_KEY, env.VERTEX_MODEL)
+    : new VertexAiGateway({
+        projectId: env.GCP_PROJECT_ID,
+        location: env.VERTEX_LOCATION,
+        model: env.VERTEX_MODEL,
+      });
 
   const whatsapp = new MetaWhatsAppGateway(env.WHATSAPP_ACCESS_TOKEN, env.WHATSAPP_GRAPH_VERSION);
 

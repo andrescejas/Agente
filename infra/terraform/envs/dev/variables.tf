@@ -4,21 +4,21 @@ variable "project_id" {
 }
 
 variable "region" {
-  description = "Región primaria GCP (San Pablo para baja latencia a Argentina)"
+  description = "Región primaria GCP (us-central1 = Tier 1 con capa Always Free de Cloud Run)"
   type        = string
-  default     = "southamerica-east1"
+  default     = "us-central1"
 }
 
 variable "vertex_location" {
-  description = "Región de Vertex AI para Gemini"
+  description = "Región de Vertex AI para Gemini (global para modelos Gemini 3.x)"
   type        = string
-  default     = "us-central1"
+  default     = "global"
 }
 
 variable "vertex_model" {
   description = "Modelo Gemini en Vertex AI"
   type        = string
-  default     = "gemini-3.8-flash"
+  default     = "gemini-3.5-flash-lite"
 }
 
 variable "image_uri" {
