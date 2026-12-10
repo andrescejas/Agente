@@ -23,6 +23,23 @@ El objetivo del **Piloto V1A** es validar en 30 días con **1 a 3 estudios pilot
 3. **Validación comercial:** al menos 1 estudio piloto acepta pagar suscripción mensual al finalizar los 30 días.
 
 ## 5. Épicas Restantes (Backlog BMAD)
-- **E1 — API del Panel:** endpoints autenticados (`GET/PATCH /api/tenant`, `GET /api/conversations`, `POST pause/resume`).
-- **E2 — Frontend React 18:** Auth + Layout (`E2-S1`), Settings + OAuth Calendar (`E2-S2`), Leads/Chats + Pausar Bot (`E2-S3`).
-- **E3 — Infraestructura Terraform `dev`:** módulos GCP en `southamerica-east1` (`E3-S1`).
+- **E1 — API del Panel:** endpoints autenticados (`GET/PATCH /api/tenant`, `GET /api/conversations`, `POST pause/resume`). *(Completado en V1A)*
+- **E2 — Frontend React 18:** Auth + Layout (`E2-S1`), Settings + OAuth Calendar (`E2-S2`), Leads/Chats + Pausar Bot (`E2-S3`). *(Completado en V1A)*
+- **E3 — Infraestructura Terraform `dev`:** módulos GCP en `us-central1` (`E3-S1`). *(Desplegado en `agente-dev-517221`)*
+- **E4 — Blindaje de Concurrencia Post-Piloto (`E4-S1`):** `slotLock` atómico en Firestore, idempotencia Calendar→WhatsApp y escalado Cloud Run.
+
+## 6. Especificación V2 — Multi-Vertical y Skills Genéricas por Tenant
+Para escalar a consultorios médicos (`health_ar`), veterinarias (`vet_ar`), inmobiliarias (`real_estate_ar`) y otros rubros manteniendo **un solo frontend y un solo backend**:
+
+### Etiquetas dinámicas por `verticalId` (sin textos genéricos fríos)
+- La UI y las validaciones de `panel.ts` leen las etiquetas y opciones desde el diccionario de la plantilla del tenant (`verticalId`) y `tenant.intakeFields` (ej.: `legal_ar` muestra *"Estudio Jurídico / Áreas legales"*; `health_ar` muestra *"Consultorio / Especialidades médicas"*; `vet_ar` muestra *"Veterinaria / Servicios veterinarios"*).
+
+### 6 Bloques Universales de Configuración ("Skills" en Firestore, nunca archivos en código)
+1. **Identidad y Ubicación:** nombre comercial, dirección física, modalidad (presencial / online / a domicilio) y zona de cobertura.
+2. **Servicios / Especialidades aceptadas:** lista dinámica editable derivada del `verticalId` (el resto se descarta cortésmente).
+3. **Costos, Pagos y Coberturas:** `pricingPolicyMessage` (ya implementado) + medios de pago y obras sociales/prepagas/seguros aceptados.
+4. **Reglas de Agenda:** días laborales (incl. sábados), franja horaria, duración del turno, buffer, modo (`pre_booking` / `direct`), selector de calendario destino + calendarios de disponibilidad, y política de cancelación.
+5. **Preguntas Frecuentes Acotadas (FAQs):** 5 a 10 pares estructurados `Tema → Respuesta` (ej. documentación a traer, estacionamiento, guardias).
+6. **Urgencias y Derivación:** criterios de alerta inmediata al WhatsApp interno y distinción entre `[URGENTE]` y `[DERIVACIÓN]`.
+
+*Invariante de seguridad:* los guardrails profesionales y el aviso de privacidad (Ley 25.326) siguen siendo **no editables** por el tenant y definidos por plantilla de rubro.
