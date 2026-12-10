@@ -71,6 +71,100 @@ export function getFirstName(data: CollectedData): string | null {
   return first && first.length >= 2 ? first : null;
 }
 
+const GENERIC_SUMMARY_STOPWORDS = new Set([
+  'consulta',
+  'consultar',
+  'tuve',
+  'tengo',
+  'necesito',
+  'quiero',
+  'un',
+  'una',
+  'unos',
+  'unas',
+  'el',
+  'la',
+  'los',
+  'las',
+  'de',
+  'del',
+  'por',
+  'para',
+  'sobre',
+  'con',
+  'en',
+  'mi',
+  'me',
+  'tema',
+  'caso',
+  'problema',
+  'asunto',
+  'tramite',
+  'asesoramiento',
+  'ayuda',
+  'legal',
+  'juridico',
+  'juridica',
+  'abogado',
+  'abogada',
+  'paso',
+  'ocurrio',
+  'es',
+  'fue',
+  'son',
+  'algo',
+  'general',
+  'motivo',
+  'area',
+]);
+
+function normalizeToken(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim();
+}
+
+function matchesBroadCategory(word: string, broadOptions: string[]): boolean {
+  for (const opt of broadOptions) {
+    const normOpt = normalizeToken(opt);
+    if (!normOpt) continue;
+    if (word === normOpt) return true;
+    // Raíz simple en español: accidente/accidentes, familia/familiar, sucesion/sucesiones, laboral/laborales
+    const stemLen = Math.max(4, Math.min(normOpt.length, word.length) - 1);
+    if (
+      Math.abs(word.length - normOpt.length) <= 3 &&
+      word.slice(0, stemLen) === normOpt.slice(0, stemLen)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Rechaza resúmenes vacíos o puramente genéricos que solo repiten una categoría amplia
+ * del rubro (ej. "Tuve un accidente.", "Consulta por un accidente", "Tema laboral").
+ * Acepta motivos concretos aunque sean cortos (ej. "Divorcio", "Despido", "Accidente laboral", "Choque en moto").
+ */
+export function isGenericSummary(rawSummary: string, fields: IntakeField[]): boolean {
+  const broadOptions = fields
+    .filter((f) => f.type === 'enum' && f.options && f.options.length > 2)
+    .flatMap((f) => f.options ?? []);
+
+  const tokens = normalizeToken(rawSummary)
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !GENERIC_SUMMARY_STOPWORDS.has(t));
+
+  if (tokens.length === 0) return true;
+  if (tokens.length === 1 && matchesBroadCategory(tokens[0]!, broadOptions)) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Fusiona solo los campos declarados en tenant.intakeFields y valida opciones enum
  * para evitar que el LLM inyecte valores fuera de contrato.
@@ -104,6 +198,10 @@ export function mergeValidatedFields(
       if (matched) {
         merged[key] = matched;
       }
+      continue;
+    }
+
+    if (key === 'summary' && isGenericSummary(strVal, fields)) {
       continue;
     }
 
@@ -312,10 +410,22 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
 
     let reply = agentOutput.replyText;
 
+    const rawExtractedSummary = agentOutput.extractedFields.summary;
+    const rejectedGenericSummary =
+      typeof rawExtractedSummary === 'string' &&
+      rawExtractedSummary.trim().length > 0 &&
+      !mergedData.summary &&
+      isGenericSummary(rawExtractedSummary, tenant.intakeFields);
+
     // Capa 4: bloqueo determinístico de charla fuera de tema (fútbol, recetas, etc.)
     if (agentOutput.intent === 'other' && !extractedAnythingNew) {
       const nextFieldLabel = missingFields[0]!.label.toLowerCase();
       reply = `Solo puedo asistirte con consultas para ${tenant.displayName}. Para continuar, ¿me indicás tu ${nextFieldLabel}?`;
+    } else if (rejectedGenericSummary && missingFields.length === 1 && missingFields[0]?.key === 'summary') {
+      const areaVal = mergedData.practiceArea ? String(mergedData.practiceArea) : '';
+      reply = areaVal
+        ? `Entendido (${areaVal}). Para orientarte mejor con el profesional indicado, ¿podés contarme brevemente un poco más de detalle sobre lo ocurrido?`
+        : 'Para orientarte mejor con el profesional indicado, ¿podés contarme brevemente un poco más de detalle sobre el motivo de tu consulta?';
     } else if (agentOutput.intent === 'ask_professional_advice') {
       // Guardrail obligatorio si el cliente pidió asesoramiento profesional
       reply = `${tenant.professionalDisclaimer}\n\n${reply}`;

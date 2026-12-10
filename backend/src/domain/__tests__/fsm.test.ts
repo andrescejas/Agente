@@ -244,4 +244,54 @@ describe('processConversationTurn (FSM)', () => {
     expect(exhaustedRes.nextConversation.mode).toBe('HUMAN');
     expect(exhaustedRes.sideEffect.type).toBe('NOTIFY_LAWYER_URGENT');
   });
+
+  it('rechaza determinísticamente resúmenes genéricos como "Tuve un accidente." pero acepta motivos concretos', () => {
+    const tenantWithAccidents = createLegalArTenantConfig({
+      tenantId: 'estudio_acc',
+      displayName: 'Estudio Accidentes',
+      acceptedAreas: ['laboral', 'familia', 'accidentes'],
+      bookingMode: 'pre_booking',
+    });
+
+    const genericRes = processConversationTurn({
+      tenant: tenantWithAccidents,
+      conversation: baseConversation({ privacyNoticeSent: true }),
+      agentOutput: {
+        extractedFields: {
+          practiceArea: 'accidentes',
+          jurisdiction: 'Río Cuarto, Córdoba',
+          urgency: 'normal',
+          summary: 'Tuve un accidente.',
+          fullName: 'Andrés Cejas',
+        },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Perfecto, te paso los horarios.',
+      },
+      availableSlots: sampleSlots,
+      nowIso: NOW,
+    });
+
+    expect(genericRes.nextConversation.fsmState).toBe('INTAKE');
+    expect(genericRes.nextConversation.collectedData.summary).toBeUndefined();
+    expect(genericRes.outbound.text).toContain('detalle');
+
+    const concreteRes = processConversationTurn({
+      tenant: tenantWithAccidents,
+      conversation: genericRes.nextConversation,
+      agentOutput: {
+        extractedFields: {
+          summary: 'Accidente en moto',
+        },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Gracias.',
+      },
+      availableSlots: sampleSlots,
+      nowIso: NOW,
+    });
+
+    expect(concreteRes.nextConversation.fsmState).toBe('OFFERING_SLOTS');
+    expect(concreteRes.nextConversation.collectedData.summary).toBe('Accidente en moto');
+  });
 });
