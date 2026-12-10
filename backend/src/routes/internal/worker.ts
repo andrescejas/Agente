@@ -53,6 +53,7 @@ async function resolveSlotsForTenant(
   tenant: TenantConfig,
   deps: WorkerRouteDeps,
   now: Date,
+  searchDays = 7,
 ): Promise<OfferedSlot[]> {
   if (deps.getAvailableSlots) {
     return deps.getAvailableSlots(tenant.tenantId);
@@ -65,13 +66,14 @@ async function resolveSlotsForTenant(
     return [];
   }
   const timeMinIso = now.toISOString();
-  const timeMaxIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const timeMaxIso = new Date(now.getTime() + searchDays * 24 * 60 * 60 * 1000).toISOString();
   const busyIntervals = await deps.calendar.getBusyIntervals(creds, timeMinIso, timeMaxIso);
   return computeAvailableSlots({
     now,
     businessHours: tenant.businessHours,
     busyIntervals,
     maxSlots: 3,
+    searchDays,
   });
 }
 
@@ -264,10 +266,20 @@ export async function registerWorkerRoutes(
         });
       }
 
-      const availableSlots =
-        conversation.fsmState !== 'OFFERING_SLOTS'
-          ? await resolveSlotsForTenant(tenant, deps, nowDate)
-          : [];
+      let availableSlots: OfferedSlot[] = [];
+      if (conversation.fsmState !== 'OFFERING_SLOTS') {
+        availableSlots = await resolveSlotsForTenant(tenant, deps, nowDate);
+      } else if (agentOutput.intent === 'request_other_slots') {
+        const lastOffered = conversation.offeredSlots[conversation.offeredSlots.length - 1];
+        const searchStart = lastOffered
+          ? new Date(new Date(lastOffered.endIso).getTime() + 60_000)
+          : nowDate;
+        const maxHorizonMs = nowDate.getTime() + 14 * 24 * 60 * 60 * 1000;
+        const remainingDays = Math.ceil((maxHorizonMs - searchStart.getTime()) / (24 * 60 * 60 * 1000));
+        if (remainingDays > 0) {
+          availableSlots = await resolveSlotsForTenant(tenant, deps, searchStart, remainingDays);
+        }
+      }
 
       let turnResult = processConversationTurn({
         tenant,

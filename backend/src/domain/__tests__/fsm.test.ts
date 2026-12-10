@@ -193,4 +193,55 @@ describe('processConversationTurn (FSM)', () => {
       bookingMode: 'pre_booking',
     });
   });
+
+  it('ofrece nuevos slots ante request_other_slots y deriva a humano si no quedan más', () => {
+    const nextSlots: OfferedSlot[] = [
+      {
+        slotId: 'slot_1',
+        label: 'Vie 11/12 10:00',
+        startIso: '2026-12-11T10:00:00-03:00',
+        endIso: '2026-12-11T10:30:00-03:00',
+      },
+    ];
+
+    const moreRes = processConversationTurn({
+      tenant,
+      conversation: baseConversation({
+        fsmState: 'OFFERING_SLOTS',
+        offeredSlots: sampleSlots,
+        privacyNoticeSent: true,
+      }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'request_other_slots',
+        selectedSlotId: null,
+        askedAboutPricing: true,
+        replyText: 'Te busco otros horarios.',
+      },
+      availableSlots: nextSlots,
+      nowIso: NOW,
+    });
+
+    expect(moreRes.nextConversation.fsmState).toBe('OFFERING_SLOTS');
+    expect(moreRes.nextConversation.offeredSlots).toEqual(nextSlots);
+    expect(moreRes.outbound.text).toContain(tenant.pricingPolicyMessage);
+    expect(moreRes.outbound.buttons?.[0]?.title).toBe('Vie 11/12 10:00');
+
+    const exhaustedRes = processConversationTurn({
+      tenant,
+      conversation: moreRes.nextConversation,
+      agentOutput: {
+        extractedFields: {},
+        intent: 'request_other_slots',
+        selectedSlotId: null,
+        replyText: 'No quedan más.',
+      },
+      availableSlots: [],
+      nowIso: NOW,
+    });
+
+    expect(exhaustedRes.nextConversation.fsmState).toBe('HANDOFF_HUMAN');
+    expect(exhaustedRes.nextConversation.mode).toBe('HUMAN');
+    expect(exhaustedRes.sideEffect.type).toBe('NOTIFY_LAWYER_URGENT');
+  });
 });

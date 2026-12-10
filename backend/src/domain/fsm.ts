@@ -205,6 +205,48 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       };
     }
 
+    // Usuario rechazó los horarios ofrecidos y pidió otras opciones
+    if (agentOutput.intent === 'request_other_slots') {
+      const nextSlots = (input.availableSlots ?? []).slice(0, 3);
+      const pricingPrefix = agentOutput.askedAboutPricing
+        ? `${tenant.pricingPolicyMessage}\n\n`
+        : '';
+      if (nextSlots.length > 0) {
+        return {
+          nextConversation: {
+            ...conversation,
+            fsmState: 'OFFERING_SLOTS',
+            collectedData: mergedData,
+            offeredSlots: nextSlots,
+            updatedAtIso: nowIso,
+          },
+          outbound: {
+            text: `${pricingPrefix}Sin problema. Te paso otros horarios disponibles:`,
+            buttons: nextSlots.map((s) => ({ id: s.slotId, title: s.label })),
+          },
+          sideEffect: { type: 'NONE' },
+        };
+      }
+
+      return {
+        nextConversation: {
+          ...conversation,
+          mode: 'HUMAN',
+          fsmState: 'HANDOFF_HUMAN',
+          collectedData: mergedData,
+          offeredSlots: [],
+          updatedAtIso: nowIso,
+        },
+        outbound: {
+          text: `${pricingPrefix}Entendido. No quedan más horarios automáticos cercanos disponibles, así que derivamos tu consulta al estudio para coordinar un horario manualmente con vos.`,
+        },
+        sideEffect: {
+          type: 'NOTIFY_LAWYER_URGENT',
+          reason: 'Lead calificado solicitó otros horarios fuera de las opciones ofrecidas.',
+        },
+      };
+    }
+
     // Selección inválida o texto libre sin elegir botón -> re-ofrecer botones reales
     const pricingPrefix = agentOutput.askedAboutPricing
       ? `${tenant.pricingPolicyMessage}\n\n`

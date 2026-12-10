@@ -4,6 +4,7 @@ import { CollectedDataSchema } from './conversation.schema.js';
 export const AgentIntentSchema = z.enum([
   'provide_info',
   'select_slot',
+  'request_other_slots',
   'request_human',
   'ask_professional_advice',
   'other',
