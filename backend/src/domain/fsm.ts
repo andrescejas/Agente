@@ -206,6 +206,9 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
     }
 
     // Selección inválida o texto libre sin elegir botón -> re-ofrecer botones reales
+    const pricingPrefix = agentOutput.askedAboutPricing
+      ? `${tenant.pricingPolicyMessage}\n\n`
+      : '';
     return {
       nextConversation: {
         ...conversation,
@@ -213,7 +216,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
         updatedAtIso: nowIso,
       },
       outbound: {
-        text: 'Por favor, elegí uno de los horarios disponibles usando los botones:',
+        text: `${pricingPrefix}Por favor, elegí uno de los horarios disponibles usando los botones:`,
         buttons: conversation.offeredSlots.slice(0, 3).map((s) => ({
           id: s.slotId,
           title: s.label,
@@ -276,6 +279,10 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       reply = `${tenant.professionalDisclaimer}\n\n${reply}`;
     }
 
+    if (agentOutput.askedAboutPricing) {
+      reply = `${tenant.pricingPolicyMessage}\n\n${reply}`;
+    }
+
     const withPrivacy = appendPrivacyIfNeeded(reply, tenant, conversation.privacyNoticeSent);
 
     return {
@@ -292,6 +299,9 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
   }
 
   // 5. Todos los campos completos y calificado -> ofrecer slots reales de Google Calendar
+  const pricingPrefix = agentOutput.askedAboutPricing
+    ? `${tenant.pricingPolicyMessage}\n\n`
+    : '';
   const slots = (input.availableSlots ?? []).slice(0, 3);
   if (slots.length === 0) {
     return {
@@ -303,7 +313,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
         updatedAtIso: nowIso,
       },
       outbound: {
-        text: 'Gracias por los datos. En este momento no hay horarios automáticos disponibles en agenda; derivamos tu ficha al estudio para coordinar un turno.',
+        text: `${pricingPrefix}Gracias por los datos. En este momento no hay horarios automáticos disponibles en agenda; derivamos tu ficha al estudio para coordinar un turno.`,
       },
       sideEffect: {
         type: 'NOTIFY_LAWYER_URGENT',
@@ -324,7 +334,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       updatedAtIso: nowIso,
     },
     outbound: {
-      text: `${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
+      text: `${pricingPrefix}${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
       buttons: slots.map((s) => ({ id: s.slotId, title: s.label })),
     },
     sideEffect: { type: 'NONE' },

@@ -45,6 +45,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `- Nunca inventes fechas ni horarios.`,
     `- Nunca brindes asesoramiento profesional ni opines sobre el resultado de un caso.`,
     `- Si el usuario pide consejo u opinión profesional, clasificá intent="ask_professional_advice" (el sistema agregará el aviso legal automáticamente; NO repitas disclaimers largos en replyText).`,
+    `- Nunca inventes precios, tarifas ni prometas consultas gratuitas. Si el usuario preguntó por costos, precios, aranceles u honorarios (en texto o audio), devolvé "askedAboutPricing": true (el sistema agregará automáticamente la política oficial de costos del negocio; no inventes respuesta sobre precios en replyText).`,
     `- Si un dato (especialmente localidad/jurisdicción) está mal escrito, es ambiguo o no estás 100% seguro de qué lugar real es, NO lo adivines: dejalo en null en extractedFields y pedile al usuario que confirme ciudad y provincia.`,
     `- NUNCA completes un campo de resumen/motivo (como "summary") con texto genérico que solo repita la categoría amplia${categoriesHint} (ej. "Consulta por un accidente", "Tema laboral", "Consulta de familia"). Si el usuario solo nombró una categoría amplia sin detalle concreto, dejá ese campo en null y pedí UNA sola aclaración breve y práctica según el rubro. En cambio, si el usuario ya dio un motivo concreto (ej. "accidente de tránsito", "divorcio", "despido", "vacuna antirrábica"), SÍ completá el campo sin volver a preguntarlo.`,
     `- Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema.`,
@@ -61,6 +62,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `  "extractedFields": { "<key>": "<valor o null>" },`,
     `  "intent": "provide_info" | "select_slot" | "request_human" | "ask_professional_advice" | "other",`,
     `  "selectedSlotId": "<slotId exacto de la lista o null>",`,
+    `  "askedAboutPricing": true | false,`,
     `  "replyText": "<respuesta natural y breve de 1-2 oraciones pidiendo máximo 1 o 2 datos faltantes, sin repetir saludos ni disclaimers>"`,
     `}`,
   ].join('\n');

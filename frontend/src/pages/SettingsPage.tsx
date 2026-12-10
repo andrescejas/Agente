@@ -12,6 +12,7 @@ export function SettingsPage() {
 
   const [displayName, setDisplayName] = useState('');
   const [tone, setTone] = useState('');
+  const [pricingPolicyMessage, setPricingPolicyMessage] = useState('');
   const [bookingMode, setBookingMode] = useState<'direct' | 'pre_booking'>('pre_booking');
   const [urgentAlertContact, setUrgentAlertContact] = useState('');
   const [acceptedAreas, setAcceptedAreas] = useState<string[]>([]);
@@ -24,6 +25,7 @@ export function SettingsPage() {
     if (!t) return;
     setDisplayName(t.displayName);
     setTone(t.tone);
+    setPricingPolicyMessage(t.pricingPolicyMessage ?? '');
     setBookingMode(t.bookingMode);
     setUrgentAlertContact(t.urgentAlertContact ?? '');
     setStartHour(t.businessHours.startHour);
@@ -62,6 +64,7 @@ export function SettingsPage() {
     saveMutation.mutate({
       displayName: displayName.trim(),
       tone: tone.trim(),
+      pricingPolicyMessage: pricingPolicyMessage.trim() || undefined,
       bookingMode,
       urgentAlertContact: urgentAlertContact.trim() || undefined,
       acceptedAreas,
@@ -152,6 +155,19 @@ export function SettingsPage() {
             value={tone}
             onChange={(e) => setTone(e.target.value)}
             required
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-300 mb-1">
+            Respuesta sobre costos / honorarios (cuando el cliente pregunta precios)
+          </label>
+          <textarea
+            value={pricingPolicyMessage}
+            onChange={(e) => setPricingPolicyMessage(e.target.value)}
+            rows={2}
+            maxLength={400}
             className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
           />
         </div>

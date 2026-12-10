@@ -34,6 +34,8 @@ export function createLegalArTenantConfig(input: CreateLegalArTenantInput): Tena
       'Aclaro que soy el asistente virtual del estudio y no puedo brindar asesoramiento legal ni evaluar el resultado de un caso; solo recopilo tus datos para que un abogado analice tu consulta.',
     privacyNotice:
       'Tus datos serán tratados de forma confidencial únicamente para gestionar tu consulta jurídica (Ley 25.326).',
+    pricingPolicyMessage:
+      'Respecto a los costos, los honorarios y condiciones de la consulta se informan directamente en la reunión con el profesional.',
     disqualifiedMessage:
       'Muchas gracias por escribirnos. En este momento nuestro estudio no trabaja esa especialidad, por lo que no podremos tomar el caso. Te sugerimos consultar con un especialista en el área.',
     urgentHandoffMessage:

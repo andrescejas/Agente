@@ -54,6 +54,14 @@ export const TenantConfigSchema = z.object({
   professionalDisclaimer: z.string().min(1),
   /** Aviso de privacidad (Ley 25.326 AR) */
   privacyNotice: z.string().min(1),
+  /** Política oficial sobre costos/honorarios cuando el cliente pregunta precios */
+  pricingPolicyMessage: z
+    .string()
+    .min(1)
+    .max(400)
+    .default(
+      'Respecto a los costos, los honorarios y condiciones de la consulta se informan directamente en la reunión con el profesional.',
+    ),
   disqualifiedMessage: z.string().min(1),
   urgentHandoffMessage: z.string().min(1),
   intakeFields: z.array(IntakeFieldSchema).min(1),

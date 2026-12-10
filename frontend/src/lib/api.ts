@@ -29,6 +29,7 @@ export interface TenantResponse {
 export interface PatchTenantPayload {
   displayName?: string;
   tone?: string;
+  pricingPolicyMessage?: string;
   bookingMode?: 'direct' | 'pre_booking';
   handoffDelaySec?: number;
   urgentAlertContact?: string;
