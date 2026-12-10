@@ -15,7 +15,7 @@ export const AgentTurnOutputSchema = z.object({
   extractedFields: CollectedDataSchema.default({}),
   intent: AgentIntentSchema,
   selectedSlotId: z.string().nullable().default(null),
-  askedAboutPricing: z.boolean().default(false),
+  askedAboutPricing: z.boolean().optional(),
   replyText: z.string().min(1),
 });
 
