@@ -305,12 +305,13 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
   if (agentOutput.intent === 'cancel_or_exit') {
     const firstName = getFirstName(mergedData);
     const namePrefix = firstName ? `, ${firstName}` : '';
+    const preservedName = mergedData.fullName;
     return {
       nextConversation: {
         ...conversation,
         mode: 'CLOSED',
         fsmState: 'INTAKE',
-        collectedData: mergedData,
+        collectedData: preservedName ? { fullName: preservedName } : {},
         offeredSlots: [],
         updatedAtIso: nowIso,
       },
