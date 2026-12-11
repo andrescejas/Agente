@@ -143,40 +143,38 @@ export function LeadsPage() {
                     <strong className="text-slate-200">{detailQuery.data.conversation.fsmState}</strong>
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    disabled={resetMutation.isPending}
-                    onClick={() => {
+                <button
+                  disabled={toggleModeMutation.isPending || resetMutation.isPending}
+                  onClick={() => {
+                    const conv = detailQuery.data!.conversation;
+                    if (conv.mode === 'BOT') {
+                      toggleModeMutation.mutate({
+                        id: conv.conversationId,
+                        nextMode: 'HUMAN',
+                      });
+                    } else {
                       const ok = window.confirm(
-                        '¿Reiniciar esta consulta? Se limpiarán los datos del caso actual y el bot arrancará de cero (el historial de mensajes se conserva).',
+                        '¿Reanudar el bot para una nueva consulta? Se limpiarán los datos del caso anterior (el historial de mensajes se conserva).',
                       );
                       if (ok) {
-                        resetMutation.mutate(detailQuery.data!.conversation.conversationId);
+                        resetMutation.mutate(conv.conversationId);
                       }
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
-                  >
-                    {resetMutation.isPending ? 'Reiniciando...' : 'Reiniciar consulta'}
-                  </button>
-                  <button
-                    disabled={toggleModeMutation.isPending}
-                    onClick={() =>
-                      toggleModeMutation.mutate({
-                        id: detailQuery.data!.conversation.conversationId,
-                        nextMode: detailQuery.data!.conversation.mode === 'BOT' ? 'HUMAN' : 'BOT',
-                      })
                     }
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      detailQuery.data.conversation.mode === 'BOT'
-                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                    }`}
-                  >
-                    {detailQuery.data.conversation.mode === 'BOT'
-                      ? 'Pausar bot (Tomar chat)'
-                      : 'Reanudar bot'}
-                  </button>
-                </div>
+                  }}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    detailQuery.data.conversation.mode === 'BOT'
+                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }`}
+                >
+                  {detailQuery.data.conversation.mode === 'BOT'
+                    ? toggleModeMutation.isPending
+                      ? 'Pausando...'
+                      : 'Pausar bot (Tomar chat)'
+                    : resetMutation.isPending
+                      ? 'Reanudando...'
+                      : 'Reanudar bot (nueva consulta)'}
+                </button>
               </div>
 
               {/* Ficha extraída */}
