@@ -227,11 +227,16 @@ export class InMemoryAgentStore implements AgentStore {
     const key = this.convKey(tenantId, conversationId);
     const current = this.conversations.get(key);
     if (!current) return null;
+    const resumingFromHandoff = mode === 'BOT' && current.fsmState === 'HANDOFF_HUMAN';
+    const nextCollectedData = { ...current.collectedData };
+    if (resumingFromHandoff && nextCollectedData.urgency === 'alta') {
+      delete nextCollectedData.urgency;
+    }
     const updated: Conversation = {
       ...current,
       mode,
-      fsmState:
-        mode === 'BOT' && current.fsmState === 'HANDOFF_HUMAN' ? 'INTAKE' : current.fsmState,
+      fsmState: resumingFromHandoff ? 'INTAKE' : current.fsmState,
+      collectedData: nextCollectedData,
       inactivityVersion: current.inactivityVersion + 1,
       updatedAtIso: nowIso,
     };

@@ -193,6 +193,7 @@ export function mergeValidatedFields(
 
   let categoryChanged = false;
   let hasNewValidSummary = false;
+  let hasNewUrgency = false;
 
   for (const [key, rawValue] of Object.entries(extracted)) {
     const schema = fieldMap.get(key);
@@ -220,6 +221,9 @@ export function mergeValidatedFields(
         ) {
           categoryChanged = true;
         }
+        if (key === 'urgency') {
+          hasNewUrgency = true;
+        }
         merged[key] = matched;
       }
       continue;
@@ -235,10 +239,13 @@ export function mergeValidatedFields(
     merged[key] = strVal;
   }
 
-  // Si el usuario cambió de área/categoría en un chat abierto sin dar un nuevo resumen concreto,
-  // limpiar el summary del tema anterior para pedir detalle del nuevo tema.
+  // Si el usuario cambió de área/categoría en un chat abierto sin dar un nuevo resumen/urgencia,
+  // limpiar los datos del tema anterior para no arrastrarlos al nuevo caso.
   if (categoryChanged && !hasNewValidSummary) {
     delete merged.summary;
+  }
+  if (categoryChanged && !hasNewUrgency) {
+    delete merged.urgency;
   }
 
   return merged;

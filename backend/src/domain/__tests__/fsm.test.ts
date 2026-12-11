@@ -294,12 +294,16 @@ describe('processConversationTurn (FSM)', () => {
     expect(concreteRes.nextConversation.fsmState).toBe('OFFERING_SLOTS');
     expect(concreteRes.nextConversation.collectedData.summary).toBe('Accidente en moto');
 
-    // Si cambia de categoría en el mismo chat abierto ("familia"), borra el summary viejo ("Accidente en moto")
+    // Si cambia de categoría en el mismo chat abierto ("familia"), borra el summary y urgency viejos
     const switchedRes = processConversationTurn({
       tenant: tenantWithAccidents,
       conversation: {
         ...concreteRes.nextConversation,
         fsmState: 'INTAKE',
+        collectedData: {
+          ...concreteRes.nextConversation.collectedData,
+          urgency: 'alta',
+        },
       },
       agentOutput: {
         extractedFields: {
@@ -317,6 +321,7 @@ describe('processConversationTurn (FSM)', () => {
     expect(switchedRes.nextConversation.fsmState).toBe('INTAKE');
     expect(switchedRes.nextConversation.collectedData.practiceArea).toBe('familia');
     expect(switchedRes.nextConversation.collectedData.summary).toBeUndefined();
+    expect(switchedRes.nextConversation.collectedData.urgency).toBeUndefined();
   });
 
   it('permite salir limpiamente de OFFERING_SLOTS ante cancel_or_exit cerrando el flujo', () => {

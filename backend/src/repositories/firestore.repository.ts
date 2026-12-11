@@ -319,11 +319,16 @@ export class FirestoreAgentStore implements AgentStore {
       const snap = await tx.get(convRef);
       if (!snap.exists) return null;
       const current = ConversationSchema.parse(snap.data());
+      const resumingFromHandoff = mode === 'BOT' && current.fsmState === 'HANDOFF_HUMAN';
+      const nextCollectedData = { ...current.collectedData };
+      if (resumingFromHandoff && nextCollectedData.urgency === 'alta') {
+        delete nextCollectedData.urgency;
+      }
       const updated: Conversation = {
         ...current,
         mode,
-        fsmState:
-          mode === 'BOT' && current.fsmState === 'HANDOFF_HUMAN' ? 'INTAKE' : current.fsmState,
+        fsmState: resumingFromHandoff ? 'INTAKE' : current.fsmState,
+        collectedData: nextCollectedData,
         inactivityVersion: current.inactivityVersion + 1,
         updatedAtIso: nowIso,
       };
