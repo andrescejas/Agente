@@ -177,6 +177,13 @@ export function LeadsPage() {
                 </button>
               </div>
 
+              {(toggleModeMutation.error || resetMutation.error) && (
+                <p className="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 rounded-lg px-3 py-2">
+                  Error al actualizar el bot:{' '}
+                  {((toggleModeMutation.error ?? resetMutation.error) as Error).message}
+                </p>
+              )}
+
               {/* Ficha extraída */}
               <div className="rounded-lg bg-slate-950 border border-slate-800 p-3 text-xs space-y-1">
                 <p className="font-semibold text-slate-300 uppercase tracking-wide text-[11px]">

@@ -8,7 +8,7 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       Authorization: `Bearer ${token}`,
       ...(init.headers ?? {}),
     },
@@ -63,6 +63,7 @@ export const panelApi = {
       `/api/conversations/${encodeURIComponent(conversationId)}/reset`,
       {
         method: 'POST',
+        body: JSON.stringify({}),
       },
     ),
 };
