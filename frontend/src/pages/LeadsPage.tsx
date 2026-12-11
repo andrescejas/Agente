@@ -37,6 +37,16 @@ export function LeadsPage() {
     },
   });
 
+  const resetMutation = useMutation({
+    mutationFn: (id: string) => panelApi.resetConversation(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['conversations'] });
+      if (selectedId) {
+        void qc.invalidateQueries({ queryKey: ['conversation-messages', selectedId] });
+      }
+    },
+  });
+
   const conversations = convsQuery.data?.conversations ?? [];
 
   return (
@@ -133,24 +143,40 @@ export function LeadsPage() {
                     <strong className="text-slate-200">{detailQuery.data.conversation.fsmState}</strong>
                   </p>
                 </div>
-                <button
-                  disabled={toggleModeMutation.isPending}
-                  onClick={() =>
-                    toggleModeMutation.mutate({
-                      id: detailQuery.data!.conversation.conversationId,
-                      nextMode: detailQuery.data!.conversation.mode === 'BOT' ? 'HUMAN' : 'BOT',
-                    })
-                  }
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    detailQuery.data.conversation.mode === 'BOT'
-                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                  }`}
-                >
-                  {detailQuery.data.conversation.mode === 'BOT'
-                    ? 'Pausar bot (Tomar chat)'
-                    : 'Reanudar bot'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    disabled={resetMutation.isPending}
+                    onClick={() => {
+                      const ok = window.confirm(
+                        '¿Reiniciar esta consulta? Se limpiarán los datos del caso actual y el bot arrancará de cero (el historial de mensajes se conserva).',
+                      );
+                      if (ok) {
+                        resetMutation.mutate(detailQuery.data!.conversation.conversationId);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+                  >
+                    {resetMutation.isPending ? 'Reiniciando...' : 'Reiniciar consulta'}
+                  </button>
+                  <button
+                    disabled={toggleModeMutation.isPending}
+                    onClick={() =>
+                      toggleModeMutation.mutate({
+                        id: detailQuery.data!.conversation.conversationId,
+                        nextMode: detailQuery.data!.conversation.mode === 'BOT' ? 'HUMAN' : 'BOT',
+                      })
+                    }
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      detailQuery.data.conversation.mode === 'BOT'
+                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    }`}
+                  >
+                    {detailQuery.data.conversation.mode === 'BOT'
+                      ? 'Pausar bot (Tomar chat)'
+                      : 'Reanudar bot'}
+                  </button>
+                </div>
               </div>
 
               {/* Ficha extraída */}

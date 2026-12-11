@@ -126,4 +126,20 @@ export async function registerPanelRoutes(
 
     return reply.code(200).send({ conversation: updated });
   });
+
+  app.post('/api/conversations/:conversationId/reset', { preHandler: requireAuth }, async (request, reply) => {
+    const tenantId = request.authUser!.tenantId;
+    const { conversationId } = request.params as { conversationId: string };
+    const updated = await deps.store.resetConversation(
+      tenantId,
+      conversationId,
+      new Date().toISOString(),
+    );
+
+    if (!updated) {
+      return reply.code(404).send({ error: 'Conversation not found' });
+    }
+
+    return reply.code(200).send({ conversation: updated });
+  });
 }

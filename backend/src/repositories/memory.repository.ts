@@ -88,12 +88,31 @@ export class InMemoryAgentStore implements AgentStore {
               inactivityVersion: existingConv.inactivityVersion + 1,
               updatedAtIso: input.nowIso,
             }
-        : {
-            ...existingConv,
-            debounceVersion: existingConv.debounceVersion + 1,
-            inactivityVersion: existingConv.inactivityVersion + 1,
-            updatedAtIso: input.nowIso,
-          }
+        : existingConv.mode === 'BOT' &&
+            (existingConv.fsmState === 'INTAKE' || existingConv.fsmState === 'OFFERING_SLOTS') &&
+            input.message.type !== 'INTERACTIVE' &&
+            new Date(input.nowIso).getTime() - new Date(existingConv.updatedAtIso).getTime() >=
+              72 * 60 * 60 * 1000
+          ? {
+              ...existingConv,
+              mode: input.initialMode,
+              fsmState: 'INTAKE',
+              collectedData: existingConv.collectedData.fullName
+                ? { fullName: existingConv.collectedData.fullName }
+                : {},
+              offeredSlots: [],
+              disqualificationReason: null,
+              bookedSlot: null,
+              debounceVersion: existingConv.debounceVersion + 1,
+              inactivityVersion: existingConv.inactivityVersion + 1,
+              updatedAtIso: input.nowIso,
+            }
+          : {
+              ...existingConv,
+              debounceVersion: existingConv.debounceVersion + 1,
+              inactivityVersion: existingConv.inactivityVersion + 1,
+              updatedAtIso: input.nowIso,
+            }
       : ConversationSchema.parse({
           conversationId: input.conversationId,
           tenantId: input.tenantId,
@@ -245,6 +264,44 @@ export class InMemoryAgentStore implements AgentStore {
       tenantId,
       conversationId,
       type: mode === 'HUMAN' ? 'BOT_PAUSED_BY_USER' : 'BOT_RESUMED_BY_USER',
+    });
+    return updated;
+  }
+
+  async resetConversation(
+    tenantId: string,
+    conversationId: string,
+    nowIso: string,
+  ): Promise<Conversation | null> {
+    const key = this.convKey(tenantId, conversationId);
+    const current = this.conversations.get(key);
+    if (!current) return null;
+    const preservedName = current.collectedData.fullName;
+    const updated: Conversation = {
+      ...current,
+      mode: 'BOT',
+      fsmState: 'INTAKE',
+      collectedData: preservedName ? { fullName: preservedName } : {},
+      offeredSlots: [],
+      disqualificationReason: null,
+      bookedSlot: null,
+      processingLockUntilIso: null,
+      inactivityVersion: current.inactivityVersion + 1,
+      updatedAtIso: nowIso,
+    };
+    this.conversations.set(key, updated);
+    const msgMap = this.messages.get(key);
+    if (msgMap) {
+      for (const [id, m] of msgMap.entries()) {
+        if (m.direction === 'IN' && !m.processed) {
+          msgMap.set(id, { ...m, processed: true });
+        }
+      }
+    }
+    this.auditLogs.push({
+      tenantId,
+      conversationId,
+      type: 'CONVERSATION_RESET_BY_USER',
     });
     return updated;
   }

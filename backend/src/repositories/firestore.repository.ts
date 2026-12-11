@@ -115,12 +115,37 @@ export class FirestoreAgentStore implements AgentStore {
             };
           }
         } else {
-          conversation = {
-            ...current,
-            debounceVersion: current.debounceVersion + 1,
-            inactivityVersion: current.inactivityVersion + 1,
-            updatedAtIso: input.nowIso,
-          };
+          const INACTIVE_SESSION_TTL_MS = 72 * 60 * 60 * 1000;
+          const idleMs =
+            new Date(input.nowIso).getTime() - new Date(current.updatedAtIso).getTime();
+          const expiredActiveIntake =
+            current.mode === 'BOT' &&
+            (current.fsmState === 'INTAKE' || current.fsmState === 'OFFERING_SLOTS') &&
+            input.message.type !== 'INTERACTIVE' &&
+            idleMs >= INACTIVE_SESSION_TTL_MS;
+
+          if (expiredActiveIntake) {
+            const preservedName = current.collectedData.fullName;
+            conversation = {
+              ...current,
+              mode: input.initialMode,
+              fsmState: 'INTAKE',
+              collectedData: preservedName ? { fullName: preservedName } : {},
+              offeredSlots: [],
+              disqualificationReason: null,
+              bookedSlot: null,
+              debounceVersion: current.debounceVersion + 1,
+              inactivityVersion: current.inactivityVersion + 1,
+              updatedAtIso: input.nowIso,
+            };
+          } else {
+            conversation = {
+              ...current,
+              debounceVersion: current.debounceVersion + 1,
+              inactivityVersion: current.inactivityVersion + 1,
+              updatedAtIso: input.nowIso,
+            };
+          }
         }
       }
 
@@ -337,6 +362,49 @@ export class FirestoreAgentStore implements AgentStore {
         conversationId,
         type: mode === 'HUMAN' ? 'BOT_PAUSED_BY_USER' : 'BOT_RESUMED_BY_USER',
         detail: { prevMode: current.mode, nextMode: mode },
+        createdAtIso: nowIso,
+      });
+      return updated;
+    });
+  }
+
+  async resetConversation(
+    tenantId: string,
+    conversationId: string,
+    nowIso: string,
+  ): Promise<Conversation | null> {
+    const tenantRef = this.db.collection('tenants').doc(tenantId);
+    const convRef = tenantRef.collection('conversations').doc(conversationId);
+    const pendingQuery = convRef
+      .collection('messages')
+      .where('direction', '==', 'IN')
+      .where('processed', '==', false);
+
+    return this.db.runTransaction(async (tx) => {
+      const [snap, pendingSnap] = await Promise.all([tx.get(convRef), tx.get(pendingQuery)]);
+      if (!snap.exists) return null;
+      const current = ConversationSchema.parse(snap.data());
+      const preservedName = current.collectedData.fullName;
+      const updated: Conversation = {
+        ...current,
+        mode: 'BOT',
+        fsmState: 'INTAKE',
+        collectedData: preservedName ? { fullName: preservedName } : {},
+        offeredSlots: [],
+        disqualificationReason: null,
+        bookedSlot: null,
+        processingLockUntilIso: null,
+        inactivityVersion: current.inactivityVersion + 1,
+        updatedAtIso: nowIso,
+      };
+      tx.set(convRef, updated);
+      for (const doc of pendingSnap.docs) {
+        tx.update(doc.ref, { processed: true });
+      }
+      tx.set(tenantRef.collection('auditLogs').doc(), {
+        conversationId,
+        type: 'CONVERSATION_RESET_BY_USER',
+        detail: { prevMode: current.mode, prevState: current.fsmState },
         createdAtIso: nowIso,
       });
       return updated;

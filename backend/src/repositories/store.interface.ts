@@ -74,4 +74,9 @@ export interface AgentStore {
     mode: 'BOT' | 'HUMAN',
     nowIso: string,
   ): Promise<Conversation | null>;
+  resetConversation(
+    tenantId: string,
+    conversationId: string,
+    nowIso: string,
+  ): Promise<Conversation | null>;
 }

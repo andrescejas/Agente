@@ -58,4 +58,11 @@ export const panelApi = {
         body: JSON.stringify({ mode }),
       },
     ),
+  resetConversation: (conversationId: string) =>
+    apiFetch<{ conversation: Conversation }>(
+      `/api/conversations/${encodeURIComponent(conversationId)}/reset`,
+      {
+        method: 'POST',
+      },
+    ),
 };

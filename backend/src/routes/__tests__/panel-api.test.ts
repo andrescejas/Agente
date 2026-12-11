@@ -149,4 +149,142 @@ describe('API del Panel (E1-S1: Auth, Settings, Conversaciones, Pausar Bot y Ais
     expect(pauseA.json().conversation.mode).toBe('HUMAN');
     expect(store.auditLogs.some((l) => l.type === 'BOT_PAUSED_BY_USER')).toBe(true);
   });
+
+  it('permite reiniciar consulta limpiando datos del caso y mensajes pendientes (con aislamiento multitenant) y expira sesiones tras 72h', async () => {
+    const { app, store } = setup();
+    const t0 = '2026-12-09T10:00:00-03:00';
+
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_a',
+      conversationId: 'wa_5492222222222',
+      contactPhoneE164: '+5492222222222',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.r1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Caso penal urgente',
+        processed: false,
+        createdAtIso: t0,
+      },
+      nowIso: t0,
+    });
+
+    const conv = await store.getConversation('estudio_a', 'wa_5492222222222');
+    await store.commitTurnResult({
+      tenantId: 'estudio_a',
+      conversationId: 'wa_5492222222222',
+      nextConversation: {
+        ...conv!,
+        mode: 'HUMAN',
+        fsmState: 'HANDOFF_HUMAN',
+        collectedData: {
+          fullName: 'Andres',
+          practiceArea: 'penal',
+          urgency: 'alta',
+          summary: 'Detención de un familiar',
+        },
+        updatedAtIso: t0,
+      },
+      processedMessageIds: ['wamid.r1'],
+      outboundMessage: {
+        messageId: 'wamid.out1',
+        direction: 'OUT',
+        sender: 'BOT',
+        type: 'TEXT',
+        content: 'Derivado urgente',
+        processed: true,
+        createdAtIso: t0,
+      },
+      auditEvent: { type: 'FSM_HANDOFF_HUMAN', detail: {}, createdAtIso: t0 },
+    });
+
+    // Llega un audio mientras el bot estaba pausado (queda processed: false)
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_a',
+      conversationId: 'wa_5492222222222',
+      contactPhoneE164: '+5492222222222',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.r2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'AUDIO',
+        content: '[AUDIO:999]',
+        processed: false,
+        createdAtIso: '2026-12-09T10:05:00-03:00',
+      },
+      nowIso: '2026-12-09T10:05:00-03:00',
+    });
+
+    // Estudio B intenta reiniciar la consulta de Estudio A -> 404
+    const crossReset = await app.inject({
+      method: 'POST',
+      url: '/api/conversations/wa_5492222222222/reset',
+      headers: { authorization: 'Bearer jwt-b' },
+    });
+    expect(crossReset.statusCode).toBe(404);
+
+    // Estudio A reinicia la consulta -> limpia caso, conserva fullName y marca pendientes como procesados
+    const resetRes = await app.inject({
+      method: 'POST',
+      url: '/api/conversations/wa_5492222222222/reset',
+      headers: { authorization: 'Bearer jwt-a' },
+    });
+    expect(resetRes.statusCode).toBe(200);
+    const resetConv = resetRes.json().conversation;
+    expect(resetConv.mode).toBe('BOT');
+    expect(resetConv.fsmState).toBe('INTAKE');
+    expect(resetConv.collectedData).toEqual({ fullName: 'Andres' });
+    expect(resetConv.offeredSlots).toEqual([]);
+    expect(store.auditLogs.some((l) => l.type === 'CONVERSATION_RESET_BY_USER')).toBe(true);
+
+    const msgs = await store.listMessages('estudio_a', 'wa_5492222222222');
+    expect(msgs.every((m) => m.processed === true)).toBe(true);
+
+    // Vencimiento automático tras 72h de inactividad en INTAKE
+    await store.commitTurnResult({
+      tenantId: 'estudio_a',
+      conversationId: 'wa_5492222222222',
+      nextConversation: {
+        ...resetConv,
+        mode: 'BOT',
+        fsmState: 'INTAKE',
+        collectedData: { fullName: 'Andres', practiceArea: 'familia', summary: 'Divorcio viejo' },
+        updatedAtIso: '2026-12-09T10:10:00-03:00',
+      },
+      processedMessageIds: [],
+      outboundMessage: {
+        messageId: 'wamid.out2',
+        direction: 'OUT',
+        sender: 'BOT',
+        type: 'TEXT',
+        content: '¿En qué localidad?',
+        processed: true,
+        createdAtIso: '2026-12-09T10:10:00-03:00',
+      },
+      auditEvent: { type: 'FSM_INTAKE', detail: {}, createdAtIso: '2026-12-09T10:10:00-03:00' },
+    });
+
+    const after73h = '2026-12-12T11:10:00-03:00';
+    const expiredResult = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_a',
+      conversationId: 'wa_5492222222222',
+      contactPhoneE164: '+5492222222222',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.r3',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Hola, tengo otra consulta',
+        processed: false,
+        createdAtIso: after73h,
+      },
+      nowIso: after73h,
+    });
+    expect(expiredResult.conversation.fsmState).toBe('INTAKE');
+    expect(expiredResult.conversation.collectedData).toEqual({ fullName: 'Andres' });
+  });
 });
