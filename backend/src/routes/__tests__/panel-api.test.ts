@@ -150,7 +150,7 @@ describe('API del Panel (E1-S1: Auth, Settings, Conversaciones, Pausar Bot y Ais
     expect(store.auditLogs.some((l) => l.type === 'BOT_PAUSED_BY_USER')).toBe(true);
   });
 
-  it('permite reiniciar consulta limpiando datos del caso y mensajes pendientes (con aislamiento multitenant) y expira sesiones tras 72h', async () => {
+  it('permite reiniciar consulta limpiando datos del caso y mensajes pendientes (con aislamiento multitenant) y expira sesiones tras 24h', async () => {
     const { app, store } = setup();
     const t0 = '2026-12-09T10:00:00-03:00';
 
@@ -243,7 +243,7 @@ describe('API del Panel (E1-S1: Auth, Settings, Conversaciones, Pausar Bot y Ais
     const msgs = await store.listMessages('estudio_a', 'wa_5492222222222');
     expect(msgs.every((m) => m.processed === true)).toBe(true);
 
-    // Vencimiento automático tras 72h de inactividad en INTAKE
+    // Vencimiento automático tras 24h de inactividad en INTAKE
     await store.commitTurnResult({
       tenantId: 'estudio_a',
       conversationId: 'wa_5492222222222',
@@ -267,7 +267,7 @@ describe('API del Panel (E1-S1: Auth, Settings, Conversaciones, Pausar Bot y Ais
       auditEvent: { type: 'FSM_INTAKE', detail: {}, createdAtIso: '2026-12-09T10:10:00-03:00' },
     });
 
-    const after73h = '2026-12-12T11:10:00-03:00';
+    const after25h = '2026-12-10T11:10:00-03:00';
     const expiredResult = await store.saveInboundMessageIdempotent({
       tenantId: 'estudio_a',
       conversationId: 'wa_5492222222222',
@@ -280,9 +280,9 @@ describe('API del Panel (E1-S1: Auth, Settings, Conversaciones, Pausar Bot y Ais
         type: 'TEXT',
         content: 'Hola, tengo otra consulta',
         processed: false,
-        createdAtIso: after73h,
+        createdAtIso: after25h,
       },
-      nowIso: after73h,
+      nowIso: after25h,
     });
     expect(expiredResult.conversation.fsmState).toBe('INTAKE');
     expect(expiredResult.conversation.collectedData).toEqual({ fullName: 'Andres' });

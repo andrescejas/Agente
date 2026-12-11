@@ -92,7 +92,7 @@ export class InMemoryAgentStore implements AgentStore {
             (existingConv.fsmState === 'INTAKE' || existingConv.fsmState === 'OFFERING_SLOTS') &&
             input.message.type !== 'INTERACTIVE' &&
             new Date(input.nowIso).getTime() - new Date(existingConv.updatedAtIso).getTime() >=
-              72 * 60 * 60 * 1000
+              24 * 60 * 60 * 1000
           ? {
               ...existingConv,
               mode: input.initialMode,

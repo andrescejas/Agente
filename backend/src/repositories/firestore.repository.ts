@@ -115,7 +115,7 @@ export class FirestoreAgentStore implements AgentStore {
             };
           }
         } else {
-          const INACTIVE_SESSION_TTL_MS = 72 * 60 * 60 * 1000;
+          const INACTIVE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
           const idleMs =
             new Date(input.nowIso).getTime() - new Date(current.updatedAtIso).getTime();
           const expiredActiveIntake =
