@@ -36,9 +36,9 @@ const BUTTON_MARKER_RE = /^\[BUTTON:([^\]]+)\]/;
 function formatLeadSummary(
   contactPhoneE164: string,
   data: CollectedData,
-  intakeFields?: TenantConfig['intakeFields'],
+  intakeFields: TenantConfig['intakeFields'],
 ): string {
-  const labelByKey = new Map((intakeFields ?? []).map((f) => [f.key, f.label]));
+  const labelByKey = new Map(intakeFields.map((f) => [f.key, f.label]));
   const lines = [`Teléfono: ${contactPhoneE164}`];
   for (const [k, v] of Object.entries(data)) {
     if (v !== null && v !== undefined && v !== '') {
@@ -143,6 +143,7 @@ export async function registerWorkerRoutes(
                 `[REPROGRAMACIÓN] El cliente solicita cambiar/cancelar su cita (${slotLabel}).\nMensaje: ${pendingMessages.map((m) => m.content).join(' ')}\n${formatLeadSummary(
                   conversation.contactPhoneE164,
                   conversation.collectedData,
+                  tenant.intakeFields,
                 )}`,
               );
             } catch (alertErr) {
