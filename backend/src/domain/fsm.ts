@@ -71,6 +71,20 @@ export function getFirstName(data: CollectedData): string | null {
   return first && first.length >= 2 ? first : null;
 }
 
+const FULL_WEEKDAY_MAP: Record<string, string> = {
+  Lun: 'Lunes',
+  Mar: 'Martes',
+  Mié: 'Miércoles',
+  Jue: 'Jueves',
+  Vie: 'Viernes',
+  Sáb: 'Sábado',
+  Dom: 'Domingo',
+};
+
+export function expandWeekdayInLabel(label: string): string {
+  return label.replace(/^(Lun|Mar|Mié|Jue|Vie|Sáb|Dom)\b/, (m) => FULL_WEEKDAY_MAP[m] ?? m);
+}
+
 const GENERIC_SUMMARY_STOPWORDS = new Set([
   'consulta',
   'consultar',
@@ -177,6 +191,9 @@ export function mergeValidatedFields(
   const merged: CollectedData = { ...existing };
   const fieldMap = new Map(fields.map((f) => [f.key, f]));
 
+  let categoryChanged = false;
+  let hasNewValidSummary = false;
+
   for (const [key, rawValue] of Object.entries(extracted)) {
     const schema = fieldMap.get(key);
     if (!schema || rawValue === null || rawValue === undefined || rawValue === '') {
@@ -196,16 +213,32 @@ export function mergeValidatedFields(
     if (schema.type === 'enum' && schema.options) {
       const matched = schema.options.find((opt) => opt.toLowerCase() === strVal.toLowerCase());
       if (matched) {
+        if (
+          schema.options.length > 2 &&
+          existing[key] &&
+          String(existing[key]).toLowerCase() !== matched.toLowerCase()
+        ) {
+          categoryChanged = true;
+        }
         merged[key] = matched;
       }
       continue;
     }
 
-    if (key === 'summary' && isGenericSummary(strVal, fields)) {
-      continue;
+    if (key === 'summary') {
+      if (isGenericSummary(strVal, fields)) {
+        continue;
+      }
+      hasNewValidSummary = true;
     }
 
     merged[key] = strVal;
+  }
+
+  // Si el usuario cambió de área/categoría en un chat abierto sin dar un nuevo resumen concreto,
+  // limpiar el summary del tema anterior para pedir detalle del nuevo tema.
+  if (categoryChanged && !hasNewValidSummary) {
+    delete merged.summary;
   }
 
   return merged;
@@ -268,6 +301,26 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
     };
   }
 
+  // 1b. El usuario decide cancelar, no agendar o salir del flujo actual
+  if (agentOutput.intent === 'cancel_or_exit') {
+    const firstName = getFirstName(mergedData);
+    const namePrefix = firstName ? `, ${firstName}` : '';
+    return {
+      nextConversation: {
+        ...conversation,
+        mode: 'CLOSED',
+        fsmState: 'INTAKE',
+        collectedData: mergedData,
+        offeredSlots: [],
+        updatedAtIso: nowIso,
+      },
+      outbound: {
+        text: `Sin problema${namePrefix}. Dejamos cancelada la gestión por ahora. Cuando quieras retomar la consulta o coordinar una reunión, escribinos nuevamente por acá.`,
+      },
+      sideEffect: { type: 'NONE' },
+    };
+  }
+
   // 2. Estado OFFERING_SLOTS: validar selección contra offeredSlots persistidos
   if (conversation.fsmState === 'OFFERING_SLOTS') {
     const selected = agentOutput.selectedSlotId
@@ -280,10 +333,12 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       const tzLabel = tenant.businessHours.timezone.startsWith('America/Argentina/')
         ? 'hora Argentina'
         : tenant.businessHours.timezone;
+      const fullSlotLabel = expandWeekdayInLabel(selected.label);
+      const slotText = fullSlotLabel.endsWith('hs') ? fullSlotLabel : `${fullSlotLabel} hs`;
       const confirmationText =
         tenant.bookingMode === 'direct'
-          ? `Perfecto${namePrefix}, quedó confirmada tu consulta para el ${selected.label} hs (${tzLabel}).`
-          : `Perfecto${namePrefix}, dejamos pre-reservado el horario ${selected.label} hs (${tzLabel}). El estudio te confirmará la cita a la brevedad.`;
+          ? `Perfecto${namePrefix}, quedó confirmada tu consulta para el ${slotText} (${tzLabel}).`
+          : `Perfecto${namePrefix}, dejamos pre-reservado el horario ${slotText} (${tzLabel}). El estudio te confirmará la cita a la brevedad.`;
 
       return {
         nextConversation: {
@@ -424,7 +479,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
     } else if (rejectedGenericSummary && missingFields.length === 1 && missingFields[0]?.key === 'summary') {
       const areaVal = mergedData.practiceArea ? String(mergedData.practiceArea) : '';
       reply = areaVal
-        ? `Entendido (${areaVal}). Para orientarte mejor con el profesional indicado, ¿podés contarme brevemente un poco más de detalle sobre lo ocurrido?`
+        ? `Entendido (${areaVal}). Para orientarte mejor con el profesional indicado, ¿podés contarme brevemente un poco más de detalle sobre tu consulta?`
         : 'Para orientarte mejor con el profesional indicado, ¿podés contarme brevemente un poco más de detalle sobre el motivo de tu consulta?';
     } else if (agentOutput.intent === 'ask_professional_advice') {
       // Guardrail obligatorio si el cliente pidió asesoramiento profesional

@@ -293,5 +293,54 @@ describe('processConversationTurn (FSM)', () => {
 
     expect(concreteRes.nextConversation.fsmState).toBe('OFFERING_SLOTS');
     expect(concreteRes.nextConversation.collectedData.summary).toBe('Accidente en moto');
+
+    // Si cambia de categoría en el mismo chat abierto ("familia"), borra el summary viejo ("Accidente en moto")
+    const switchedRes = processConversationTurn({
+      tenant: tenantWithAccidents,
+      conversation: {
+        ...concreteRes.nextConversation,
+        fsmState: 'INTAKE',
+      },
+      agentOutput: {
+        extractedFields: {
+          practiceArea: 'familia',
+          summary: 'Consulta de familia',
+        },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Te ayudo con familia.',
+      },
+      availableSlots: sampleSlots,
+      nowIso: NOW,
+    });
+
+    expect(switchedRes.nextConversation.fsmState).toBe('INTAKE');
+    expect(switchedRes.nextConversation.collectedData.practiceArea).toBe('familia');
+    expect(switchedRes.nextConversation.collectedData.summary).toBeUndefined();
+  });
+
+  it('permite salir limpiamente de OFFERING_SLOTS ante cancel_or_exit cerrando el flujo', () => {
+    const exitRes = processConversationTurn({
+      tenant,
+      conversation: baseConversation({
+        fsmState: 'OFFERING_SLOTS',
+        offeredSlots: sampleSlots,
+        collectedData: { fullName: 'Andrés Cejas' },
+        privacyNoticeSent: true,
+      }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'cancel_or_exit',
+        selectedSlotId: null,
+        replyText: 'Ok',
+      },
+      nowIso: NOW,
+    });
+
+    expect(exitRes.nextConversation.mode).toBe('CLOSED');
+    expect(exitRes.nextConversation.offeredSlots).toEqual([]);
+    expect(exitRes.outbound.buttons).toBeUndefined();
+    expect(exitRes.outbound.text).toContain('Andrés');
+    expect(exitRes.outbound.text).toContain('cancelada');
   });
 });

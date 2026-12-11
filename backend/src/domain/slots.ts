@@ -51,7 +51,7 @@ function formatArIso(year: number, month: number, day: number, hour: number, min
 
 function formatSlotLabel(dayOfWeek: number, day: number, month: number, hour: number, minute: number): string {
   const dayName = DAY_NAMES_ES[dayOfWeek] ?? 'Día';
-  return `${dayName} ${pad2(day)}/${pad2(month)} ${pad2(hour)}:${pad2(minute)}`;
+  return `${dayName} ${pad2(day)}/${pad2(month)} - ${pad2(hour)}:${pad2(minute)} hs`;
 }
 
 /**

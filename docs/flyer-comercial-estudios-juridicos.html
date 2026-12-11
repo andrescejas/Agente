@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recepción Inteligente para Estudios Jurídicos</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #0f172a;
+      padding: 20px 12px;
+      line-height: 1.4;
+    }
+    .page {
+      max-width: 794px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0c4a6e 100%);
+      color: #f8fafc;
+      padding: 34px 40px 28px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      font-size: 28px;
+      line-height: 1.18;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .hero h1 span { color: #38bdf8; }
+    .hero p { font-size: 14px; color: #cbd5e1; max-width: 620px; }
+    .pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 22px;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 11px 13px;
+    }
+    .pill strong { display: block; font-size: 16px; color: #38bdf8; }
+    .pill span { font-size: 11.5px; color: #cbd5e1; }
+
+    .content { padding: 26px 40px 24px; }
+    h2 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2::before {
+      content: '';
+      width: 4px;
+      height: 15px;
+      background: #0284c7;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      border-radius: 9px;
+      padding: 15px 17px;
+    }
+    .card.pain { background: #fff1f2; border: 1px solid #fecdd3; }
+    .card.gain { background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .card h3 {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    .card.pain h3 { color: #be123c; }
+    .card.gain h3 { color: #15803d; }
+    .card ul { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .card li {
+      font-size: 12.8px;
+      color: #1e293b;
+      padding-left: 16px;
+      position: relative;
+    }
+    .card.pain li::before { content: '✕'; position: absolute; left: 0; color: #e11d48; font-weight: 800; }
+    .card.gain li::before { content: '✓'; position: absolute; left: 0; color: #16a34a; font-weight: 800; }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .step {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      padding: 13px 14px;
+    }
+    .step-num {
+      display: inline-flex;
+      width: 22px;
+      height: 22px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .step h4 { font-size: 13px; color: #0f172a; margin-bottom: 3px; }
+    .step p { font-size: 12px; color: #475569; }
+
+    .trust {
+      background: #f1f5f9;
+      border-left: 4px solid #0f172a;
+      border-radius: 7px;
+      padding: 12px 15px;
+      font-size: 12.3px;
+      color: #334155;
+    }
+    .trust strong { color: #0f172a; }
+
+    .cta {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 20px 40px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .cta h3 { font-size: 16px; margin-bottom: 2px; }
+    .cta p { font-size: 12.3px; color: #cbd5e1; }
+    .cta-badge {
+      background: #0284c7;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    .print-bar {
+      max-width: 794px;
+      margin: 0 auto 12px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .print-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .print-bar { display: none; }
+      .page { box-shadow: none; border-radius: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button class="print-btn" onclick="window.print()">Guardar como PDF</button>
+  </div>
+
+  <div class="page">
+    <section class="hero">
+      <div class="eyebrow">Recepción Inteligente por WhatsApp · Estudios Jurídicos</div>
+      <h1>Atendé consultas en segundos y <span>agendá solo casos calificados</span></h1>
+      <p>
+        Escucha notas de voz, filtra especialidades que tu estudio no trabaja y coordina turnos reales en tu Google Calendar 24/7 mientras vos litigás.
+      </p>
+      <div class="pills">
+        <div class="pill">
+          <strong>&lt; 5 segundos</strong>
+          <span>Respuesta inmediata 24/7</span>
+        </div>
+        <div class="pill">
+          <strong>Texto y Audios</strong>
+          <span>Sin menús fríos ("marque 1")</span>
+        </div>
+        <div class="pill">
+          <strong>Google Calendar</strong>
+          <span>Pre-reserva sin doble turno</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="content">
+      <h2>La Problemática y la Oportunidad</h2>
+      <div class="grid-2">
+        <div class="card pain">
+          <h3>Hoy en tu estudio</h3>
+          <ul>
+            <li>Perdés clientes nuevos que escriben fuera de horario y eligen a quien responde primero.</li>
+            <li>Gastás horas escuchando audios de áreas que el estudio no toma.</li>
+            <li>Ida y vuelta interminable por WhatsApp para coordinar un horario.</li>
+          </ul>
+        </div>
+        <div class="card gain">
+          <h3>Con Recepción Inteligente</h3>
+          <ul>
+            <li>Atención 24/7 que descarta cortésmente áreas fuera de tu especialidad.</li>
+            <li>Resumen listo (nombre, localidad, motivo y urgencia) + tu política de honorarios.</li>
+            <li>Rescatar 1 solo caso nuevo al mes paga el servicio varias veces solo.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Cómo funciona en 3 pasos</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h4>Filtra texto y audios</h4>
+          <p>Entiende el relato del cliente, valida que el área corresponda y responde sobre costos.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h4>Agenda en tu Calendar</h4>
+          <p>Muestra solo huecos libres reales con botones (y busca más opciones si ninguna sirve).</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h4>Control en tu panel</h4>
+          <p>Recibís la ficha en tu agenda, alertas de urgencias y podés tomar el chat en 1 clic.</p>
+        </div>
+      </div>
+
+      <div class="trust">
+        <strong>Seguridad jurídica garantizada:</strong> informa confidencialidad desde el primer mensaje (<strong>Ley 25.326</strong>), <strong>jamás brinda asesoramiento legal ni inventa honorarios</strong>, y deriva al instante ante detenciones, violencia o plazos urgentes.
+      </div>
+    </div>
+
+    <footer class="cta">
+      <div>
+        <h3>Piloto Exclusivo · 30 días</h3>
+        <p>Puesta en marcha asistida con línea dedicada de recepción y tu Google Calendar.</p>
+      </div>
+      <div class="cta-badge">Probá la demo en vivo</div>
+    </footer>
+  </div>
+</body>
+</html>

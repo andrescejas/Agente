@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recepción Inteligente y Agenda 24/7 por WhatsApp</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #0f172a;
+      padding: 24px 12px;
+      line-height: 1.45;
+    }
+    .page {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 62%, #0c4a6e 100%);
+      color: #f8fafc;
+      padding: 38px 44px 34px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      font-size: 29px;
+      line-height: 1.2;
+      font-weight: 800;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    .hero h1 span { color: #38bdf8; }
+    .hero p.subtitle {
+      font-size: 14.5px;
+      color: #cbd5e1;
+      max-width: 660px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .metric {
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 13px 15px;
+    }
+    .metric strong {
+      display: block;
+      font-size: 19px;
+      color: #38bdf8;
+      margin-bottom: 2px;
+    }
+    .metric span {
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .content { padding: 30px 44px 28px; }
+    h2 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    h2::before {
+      content: '';
+      width: 5px;
+      height: 17px;
+      background: #0284c7;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .box {
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .box.pain {
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+    }
+    .box.gain {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+    }
+    .box h3 {
+      font-size: 12.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 9px;
+    }
+    .box.pain h3 { color: #be123c; }
+    .box.gain h3 { color: #15803d; }
+    .box ul { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+    .box li {
+      font-size: 13px;
+      color: #1e293b;
+      padding-left: 17px;
+      position: relative;
+    }
+    .box.pain li::before { content: '✕'; position: absolute; left: 0; color: #e11d48; font-weight: 800; }
+    .box.gain li::before { content: '✓'; position: absolute; left: 0; color: #16a34a; font-weight: 800; }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 11px;
+      margin-bottom: 24px;
+    }
+    .step {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 13px;
+    }
+    .step-num {
+      display: inline-flex;
+      width: 23px;
+      height: 23px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 7px;
+    }
+    .step h4 { font-size: 13px; color: #0f172a; margin-bottom: 4px; }
+    .step p { font-size: 11.8px; color: #475569; }
+
+    .features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 11px;
+      margin-bottom: 22px;
+    }
+    .feat {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #ffffff;
+    }
+    .feat strong {
+      display: block;
+      font-size: 13px;
+      color: #0f172a;
+      margin-bottom: 3px;
+    }
+    .feat span { font-size: 12px; color: #475569; }
+
+    .verticals {
+      background: #f1f5f9;
+      border-left: 4px solid #0284c7;
+      border-radius: 8px;
+      padding: 13px 16px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: #334155;
+    }
+    .verticals strong { color: #0f172a; }
+
+    .cta {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 22px 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .cta h3 { font-size: 17px; margin-bottom: 3px; color: #ffffff; }
+    .cta p { font-size: 12.8px; color: #cbd5e1; }
+    .cta-badge {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+
+    .print-bar {
+      max-width: 820px;
+      margin: 0 auto 14px;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .print-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .print-bar { display: none; }
+      .page { box-shadow: none; border-radius: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button class="print-btn" onclick="window.print()">Guardar como PDF / Imprimir</button>
+  </div>
+
+  <div class="page">
+    <section class="hero">
+      <div class="eyebrow">Recepción Inteligente y Agenda 24/7 por WhatsApp</div>
+      <h1>Dejá de perder clientes por demoras en WhatsApp y <span>llená tu agenda solo con consultas calificadas</span></h1>
+      <p class="subtitle">
+        Un sistema de recepción automatizada que atiende a tus potenciales clientes en segundos, entiende textos y notas de voz, filtra consultas según tus reglas y coordina turnos reales en tu calendario mientras vos trabajás.
+      </p>
+      <div class="metrics">
+        <div class="metric">
+          <strong>&lt; 5 segundos</strong>
+          <span>Respuesta inmediata 24/7, incluso noches y fines de semana</span>
+        </div>
+        <div class="metric">
+          <strong>Texto y Audios</strong>
+          <span>Conversación natural sin menús fríos ni "marque 1, marque 2"</span>
+        </div>
+        <div class="metric">
+          <strong>Agenda en Vivo</strong>
+          <span>Conectado a Google Calendar, sin doble reserva y con confirmación</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="content">
+      <h2>La Problemática y la Oportunidad</h2>
+      <div class="two-col">
+        <div class="box pain">
+          <h3>La Problemática Hoy</h3>
+          <ul>
+            <li><strong>Clientes que se enfrían:</strong> quien consulta por WhatsApp escribe a varios lugares y suele elegir al primero que responde y le da turno.</li>
+            <li><strong>Horas perdidas filtrando:</strong> vos o tu equipo escuchan audios largos de servicios o zonas que tu negocio no atiende.</li>
+            <li><strong>Ida y vuelta interminable:</strong> decenas de mensajes solo para coordinar un día y horario disponible.</li>
+            <li><strong>Fuga fuera de horario:</strong> noches, fines de semana y momentos de atención dejan consultas sin respuesta.</li>
+          </ul>
+        </div>
+        <div class="box gain">
+          <h3>La Oportunidad para tu Negocio</h3>
+          <ul>
+            <li><strong>Atención inmediata 24/7 sin sumar personal:</strong> respondés en segundos a cualquier hora, todos los días.</li>
+            <li><strong>Solo oportunidades reales en tu agenda:</strong> el sistema filtra automáticamente lo que no trabajás y te entrega la ficha lista.</li>
+            <li><strong>Experiencia moderna y ágil:</strong> el cliente habla o escribe normal y elige su turno tocando un botón.</li>
+            <li><strong>Retorno directo:</strong> con rescatar 1 solo cliente nuevo al mes que antes se iba por demora, el servicio se paga solo.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h2>Cómo funciona en 4 pasos</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h4>Entra la consulta</h4>
+          <p>El cliente escribe o manda una nota de voz al WhatsApp de recepción de tu negocio.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h4>Califica y ordena</h4>
+          <p>Extrae nombre, localidad, servicio, motivo concreto y responde tu política oficial de costos.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h4>Ofrece horarios reales</h4>
+          <p>Si califica, muestra opciones libres reales de tu calendario (y busca más si ninguna sirve).</p>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <h4>Control total</h4>
+          <p>Reserva el turno, te avisa urgencias al instante y podés tomar cualquier charla cuando quieras.</p>
+        </div>
+      </div>
+
+      <h2>Ventajas concretas para tu operación diaria</h2>
+      <div class="features">
+        <div class="feat">
+          <strong>Sin respuestas rígidas ni menús molestos</strong>
+          <span>Comprende lenguaje cotidiano y audios desordenados, evitando que los clientes abandonen la conversación.</span>
+        </div>
+        <div class="feat">
+          <strong>Panel web propio y configurable en minutos</strong>
+          <span>Definís tus servicios aceptados, días laborales, duración de cada cita, pausa entre turnos y mensaje de precios.</span>
+        </div>
+        <div class="feat">
+          <strong>Límites claros y seguridad profesional</strong>
+          <span>Nunca improvisa precios ni brinda asesoramiento técnico/profesional por su cuenta; cumple confidencialidad (Ley 25.326).</span>
+        </div>
+        <div class="feat">
+          <strong>Escalado inmediato ante urgencias</strong>
+          <span>Detecta casos urgentes o pedidos de atención humana y deriva el resumen completo directo a tu equipo.</span>
+        </div>
+      </div>
+
+      <div class="verticals">
+        <strong>Ideal para negocios y profesionales que coordinan citas por WhatsApp:</strong> estudios profesionales (jurídicos, contables, arquitectura), consultorios y clínicas, veterinarias, centros de estética, inmobiliarias y servicios técnicos especializados.
+      </div>
+    </div>
+
+    <footer class="cta">
+      <div>
+        <h3>Programa Piloto — 30 días con puesta en marcha asistida</h3>
+        <p>Configuración completa con tu línea de recepción de WhatsApp y tu Google Calendar.</p>
+      </div>
+      <div class="cta-badge">Solicitá una demo en vivo</div>
+    </footer>
+  </div>
+</body>
+</html>

@@ -43,6 +43,6 @@ describe('computeAvailableSlots (Argentina UTC-3)', () => {
 
     expect(slots).toHaveLength(2);
     expect(slots[0]?.startIso).toBe('2026-12-14T09:00:00-03:00'); // Lunes 14/12
-    expect(slots[0]?.label).toContain('Lun 14/12 09:00');
+    expect(slots[0]?.label).toBe('Lun 14/12 - 09:00 hs');
   });
 });
