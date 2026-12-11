@@ -43,3 +43,10 @@ Para escalar a consultorios médicos (`health_ar`), veterinarias (`vet_ar`), inm
 6. **Urgencias y Derivación:** criterios de alerta inmediata al WhatsApp interno y distinción entre `[URGENTE]` y `[DERIVACIÓN]`.
 
 *Invariante de seguridad:* los guardrails profesionales y el aviso de privacidad (Ley 25.326) siguen siendo **no editables** por el tenant y definidos por plantilla de rubro.
+
+## 7. Backlog V1B / V2 — Gestión Humana y Audios en Chats Pausados
+Detectado en pruebas reales de V1A cuando un contacto envía audios o mensajes mientras el bot está pausado (`mode: HUMAN` / `HANDOFF_HUMAN`):
+1. **Transcripción visible y/o reproductor de audio en el panel:** guardar y mostrar el texto transcripto de cada nota de voz (incluso en chats pausados) en lugar del marcador crudo `[AUDIO:<id>]`.
+2. **Respuesta manual desde el panel (`POST /api/conversations/:id/reply`):** permitir al equipo responder directamente desde el panel web sin salir de la pantalla (con ventana de 24 hs de Meta / plantillas aprobadas).
+3. **Notificación de mensaje nuevo en chat pausado:** alertar al estudio (badge en panel / mail / plantilla WhatsApp) cuando entra un mensaje nuevo en una conversación tomada por humano, para que ningún audio o mensaje quede sin atender.
+4. **Cierre y recordatorio de chats pausados:** filtro/aviso en panel para chats pausados hace >7 días y opción configurable por tenant de auto-reactivación tras inactividad prolongada (ej. 14–30 días) o modelo de múltiples casos/tickets por contacto.
