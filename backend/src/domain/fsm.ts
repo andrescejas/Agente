@@ -262,6 +262,43 @@ export function getMissingRequiredFields(
   });
 }
 
+/**
+ * Determina de forma determinística si `processConversationTurn` va a necesitar
+ * horarios reales de Google Calendar en este turno, evitando llamadas inútiles
+ * a `freebusy` durante turnos incompletos, descartes, urgencias o saludos.
+ */
+export function willNeedSlotsForTurn(input: {
+  tenant: TenantConfig;
+  conversation: Conversation;
+  agentOutput: AgentTurnOutput;
+}): boolean {
+  const { tenant, conversation, agentOutput } = input;
+  if (agentOutput.intent === 'request_human' || agentOutput.intent === 'cancel_or_exit') {
+    return false;
+  }
+
+  if (conversation.fsmState === 'OFFERING_SLOTS') {
+    const selected = agentOutput.selectedSlotId
+      ? conversation.offeredSlots.find((s) => s.slotId === agentOutput.selectedSlotId)
+      : undefined;
+    if (selected) return false;
+    return agentOutput.intent === 'request_other_slots';
+  }
+
+  const mergedData = mergeValidatedFields(
+    tenant.intakeFields,
+    conversation.collectedData,
+    agentOutput.extractedFields,
+  );
+  const ruleResult = evaluateQualificationRules(tenant.rules, mergedData);
+  if (ruleResult.status === 'DISQUALIFY' || ruleResult.status === 'URGENT_HANDOFF') {
+    return false;
+  }
+
+  const missingFields = getMissingRequiredFields(tenant.intakeFields, mergedData);
+  return missingFields.length === 0;
+}
+
 function appendPrivacyIfNeeded(
   text: string,
   tenant: TenantConfig,

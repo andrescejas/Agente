@@ -100,16 +100,17 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     const analyzeTurn = vi.fn(async () => aiResponse);
     const ai: AiGateway = { analyzeTurn };
 
+    const getAvailableSlots = vi.fn(async () => sampleSlots);
     const app = buildServer({
       env,
       store,
       tasks,
       ai,
       whatsapp,
-      getAvailableSlots: async () => sampleSlots,
+      getAvailableSlots,
     });
 
-    return { app, store, tasks, whatsapp, analyzeTurn };
+    return { app, store, tasks, whatsapp, analyzeTurn, getAvailableSlots };
   }
 
   it('valida el challenge GET /webhooks/whatsapp y rechaza token inválido', async () => {
@@ -613,5 +614,131 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     if (lock2.acquired) {
       expect(lock2.pendingMessages.map((m) => m.content)).toEqual(['Motivo divorcio']);
     }
+  });
+
+  it('no consulta Google Calendar en turnos incompletos o urgentes, y sí lo consulta cuando el lead califica', async () => {
+    // 1. Turno incompleto ("Hola") -> 0 llamadas a Calendar
+    const ctx1 = setup({
+      extractedFields: { fullName: 'Andrés' },
+      intent: 'greeting',
+      selectedSlotId: null,
+      replyText: '¡Hola Andrés! ¿En qué área legal podemos ayudarte?',
+    });
+    const nowIso = '2026-12-12T10:00:00-03:00';
+    const s1 = await ctx1.store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491100001111',
+      contactPhoneE164: '+5491100001111',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.cal1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Hola',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+    const res1 = await ctx1.app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491100001111',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: s1.conversation.debounceVersion,
+      },
+    });
+    expect(res1.statusCode).toBe(200);
+    expect(res1.json().nextState).toBe('INTAKE');
+    expect(ctx1.getAvailableSlots).toHaveBeenCalledTimes(0);
+
+    // 2. Turno urgente -> 0 llamadas a Calendar
+    const ctx2 = setup({
+      extractedFields: {
+        fullName: 'Andrés',
+        practiceArea: 'laboral',
+        urgency: 'alta',
+        summary: 'Despido con intimación vence hoy',
+        jurisdiction: 'Córdoba',
+      },
+      intent: 'provide_info',
+      selectedSlotId: null,
+      replyText: 'ok',
+    });
+    const s2 = await ctx2.store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491100002222',
+      contactPhoneE164: '+5491100002222',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.cal2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Urgente me vence el plazo hoy',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+    const res2 = await ctx2.app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491100002222',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: s2.conversation.debounceVersion,
+      },
+    });
+    expect(res2.statusCode).toBe(200);
+    expect(res2.json().nextState).toBe('HANDOFF_HUMAN');
+    expect(ctx2.getAvailableSlots).toHaveBeenCalledTimes(0);
+
+    // 3. Lead completo y calificado -> exactamente 1 llamada a Calendar y pasa a OFFERING_SLOTS
+    const ctx3 = setup({
+      extractedFields: {
+        fullName: 'Andrés',
+        practiceArea: 'laboral',
+        urgency: 'normal',
+        summary: 'Despido sin causa hace 2 semanas',
+        jurisdiction: 'Córdoba Capital',
+      },
+      intent: 'provide_info',
+      selectedSlotId: null,
+      replyText: 'ok',
+    });
+    const s3 = await ctx3.store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491100003333',
+      contactPhoneE164: '+5491100003333',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.cal3',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Soy Andrés, me despidieron sin causa en Córdoba Capital, no es urgente',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+    const res3 = await ctx3.app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491100003333',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: s3.conversation.debounceVersion,
+      },
+    });
+    expect(res3.statusCode).toBe(200);
+    expect(res3.json().nextState).toBe('OFFERING_SLOTS');
+    expect(ctx3.getAvailableSlots).toHaveBeenCalledTimes(1);
   });
 });

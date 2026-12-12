@@ -7,6 +7,7 @@ import {
   isRescheduleOrCancelMessage,
   isShortCourtesyMessage,
   processConversationTurn,
+  willNeedSlotsForTurn,
 } from '../../domain/fsm.js';
 import { computeAvailableSlots } from '../../domain/slots.js';
 import type { AiGateway } from '../../gateways/ai.gateway.js';
@@ -274,17 +275,19 @@ export async function registerWorkerRoutes(
       }
 
       let availableSlots: OfferedSlot[] = [];
-      if (conversation.fsmState !== 'OFFERING_SLOTS') {
-        availableSlots = await resolveSlotsForTenant(tenant, deps, nowDate);
-      } else if (agentOutput.intent === 'request_other_slots') {
-        const lastOffered = conversation.offeredSlots[conversation.offeredSlots.length - 1];
-        const searchStart = lastOffered
-          ? new Date(new Date(lastOffered.endIso).getTime() + 60_000)
-          : nowDate;
-        const maxHorizonMs = nowDate.getTime() + 14 * 24 * 60 * 60 * 1000;
-        const remainingDays = Math.ceil((maxHorizonMs - searchStart.getTime()) / (24 * 60 * 60 * 1000));
-        if (remainingDays > 0) {
-          availableSlots = await resolveSlotsForTenant(tenant, deps, searchStart, remainingDays);
+      if (willNeedSlotsForTurn({ tenant, conversation, agentOutput })) {
+        if (conversation.fsmState === 'OFFERING_SLOTS' && agentOutput.intent === 'request_other_slots') {
+          const lastOffered = conversation.offeredSlots[conversation.offeredSlots.length - 1];
+          const searchStart = lastOffered
+            ? new Date(new Date(lastOffered.endIso).getTime() + 60_000)
+            : nowDate;
+          const maxHorizonMs = nowDate.getTime() + 14 * 24 * 60 * 60 * 1000;
+          const remainingDays = Math.ceil((maxHorizonMs - searchStart.getTime()) / (24 * 60 * 60 * 1000));
+          if (remainingDays > 0) {
+            availableSlots = await resolveSlotsForTenant(tenant, deps, searchStart, remainingDays);
+          }
+        } else {
+          availableSlots = await resolveSlotsForTenant(tenant, deps, nowDate);
         }
       }
 
