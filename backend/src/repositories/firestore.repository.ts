@@ -239,6 +239,7 @@ export class FirestoreAgentStore implements AgentStore {
       disqualificationReason: input.nextConversation.disqualificationReason,
       bookedSlot: input.nextConversation.bookedSlot,
       privacyNoticeSent: input.nextConversation.privacyNoticeSent,
+      offTopicCount: input.nextConversation.offTopicCount ?? 0,
       updatedAtIso: input.nextConversation.updatedAtIso,
       processingLockUntilIso: null,
     });
@@ -393,6 +394,7 @@ export class FirestoreAgentStore implements AgentStore {
         offeredSlots: [],
         disqualificationReason: null,
         bookedSlot: null,
+        offTopicCount: 0,
         processingLockUntilIso: null,
         inactivityVersion: current.inactivityVersion + 1,
         updatedAtIso: nowIso,

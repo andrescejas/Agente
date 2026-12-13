@@ -299,6 +299,27 @@ export function willNeedSlotsForTurn(input: {
   return missingFields.length === 0;
 }
 
+function formatMissingFieldQuestion(field: IntakeField, verticalId: string): string {
+  switch (field.key) {
+    case 'summary':
+      return verticalId === 'legal_ar'
+        ? '¿podrías contarnos brevemente cuál es el motivo legal de tu consulta?'
+        : '¿podrías contarnos brevemente cuál es el motivo de tu consulta?';
+    case 'jurisdiction':
+      return '¿en qué localidad o provincia te encontrás?';
+    case 'fullName':
+      return '¿cuál es tu nombre y apellido?';
+    case 'practiceArea':
+      return verticalId === 'legal_ar'
+        ? '¿en qué área jurídica necesitás asesoramiento?'
+        : '¿en qué área o servicio necesitás ayuda?';
+    case 'urgency':
+      return '¿se trata de una urgencia o de una consulta normal?';
+    default:
+      return `¿podrías indicarnos ${field.label.toLowerCase()}?`;
+  }
+}
+
 function appendPrivacyIfNeeded(
   text: string,
   tenant: TenantConfig,
@@ -517,10 +538,33 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       !mergedData.summary &&
       isGenericSummary(rawExtractedSummary, tenant.intakeFields);
 
-    // Capa 4: bloqueo determinístico de charla fuera de tema (fútbol, recetas, etc.)
+    // Capa 4: bloqueo determinístico de charla fuera de tema (fútbol, recetas, rubros ajenos, etc.)
+    let nextOffTopicCount = 0;
     if (agentOutput.intent === 'other' && !extractedAnythingNew) {
-      const nextFieldLabel = missingFields[0]!.label.toLowerCase();
-      reply = `Solo puedo asistirte con consultas para ${tenant.displayName}. Para continuar, ¿me indicás tu ${nextFieldLabel}?`;
+      nextOffTopicCount = (conversation.offTopicCount ?? 0) + 1;
+      const scopeLabel = tenant.verticalId === 'legal_ar' ? 'consultas jurídicas' : 'consultas';
+
+      if (nextOffTopicCount >= 3) {
+        const preservedName = mergedData.fullName;
+        return {
+          nextConversation: {
+            ...conversation,
+            mode: 'CLOSED',
+            fsmState: 'INTAKE',
+            collectedData: preservedName ? { fullName: preservedName } : {},
+            offeredSlots: [],
+            offTopicCount: 0,
+            updatedAtIso: nowIso,
+          },
+          outbound: {
+            text: `Este canal es exclusivo para ${scopeLabel} de ${tenant.displayName}, por lo que dejamos cerrada esta gestión por ahora. Si en algún momento necesitás ayuda con una consulta para ${tenant.displayName}, escribinos nuevamente por acá.`,
+          },
+          sideEffect: { type: 'NONE' },
+        };
+      }
+
+      const nextQuestion = formatMissingFieldQuestion(missingFields[0]!, tenant.verticalId);
+      reply = `Este canal es exclusivo para ${scopeLabel} de ${tenant.displayName}. Si necesitás asistencia, ${nextQuestion}`;
     } else if (rejectedGenericSummary && missingFields.length === 1 && missingFields[0]?.key === 'summary') {
       const areaVal = mergedData.practiceArea ? String(mergedData.practiceArea) : '';
       reply = areaVal
@@ -543,6 +587,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
         fsmState: 'INTAKE',
         collectedData: mergedData,
         privacyNoticeSent: withPrivacy.privacyNoticeSent,
+        offTopicCount: nextOffTopicCount,
         updatedAtIso: nowIso,
       },
       outbound: { text: withPrivacy.text },

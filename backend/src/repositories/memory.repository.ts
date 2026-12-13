@@ -285,6 +285,7 @@ export class InMemoryAgentStore implements AgentStore {
       offeredSlots: [],
       disqualificationReason: null,
       bookedSlot: null,
+      offTopicCount: 0,
       processingLockUntilIso: null,
       inactivityVersion: current.inactivityVersion + 1,
       updatedAtIso: nowIso,

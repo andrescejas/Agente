@@ -50,6 +50,7 @@ export const ConversationSchema = z.object({
   disqualificationReason: z.string().nullable().default(null),
   bookedSlot: OfferedSlotSchema.nullable().default(null),
   privacyNoticeSent: z.boolean().default(false),
+  offTopicCount: z.number().int().nonnegative().optional(),
   createdAtIso: z.string().datetime({ offset: true }),
   updatedAtIso: z.string().datetime({ offset: true }),
 });

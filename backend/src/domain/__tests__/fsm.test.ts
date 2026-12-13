@@ -98,7 +98,7 @@ describe('processConversationTurn (FSM)', () => {
 
     expect(res.nextConversation.fsmState).toBe('INTAKE');
     expect(res.outbound.text).not.toContain('Boca');
-    expect(res.outbound.text).toContain('Solo puedo asistirte con consultas para Estudio López');
+    expect(res.outbound.text).toContain('Este canal es exclusivo para consultas jurídicas de Estudio López');
   });
 
   it('descalifica tempranamente si el área no es aceptada sin hacer preguntas innecesarias', () => {
@@ -347,5 +347,41 @@ describe('processConversationTurn (FSM)', () => {
     expect(exitRes.outbound.buttons).toBeUndefined();
     expect(exitRes.outbound.text).toContain('Andrés');
     expect(exitRes.outbound.text).toContain('cancelada');
+  });
+
+  it('usa redacción natural ante mensajes fuera de tema y cierra limpiamente tras 3 intentos seguidos', () => {
+    const startConv = baseConversation({
+      fsmState: 'INTAKE',
+      privacyNoticeSent: true,
+      collectedData: {
+        fullName: 'Andrés Cejas',
+        practiceArea: 'laboral',
+        jurisdiction: 'Villa de Soto',
+        urgency: 'normal',
+      },
+    });
+
+    const offTopicOutput = {
+      extractedFields: {},
+      intent: 'other' as const,
+      selectedSlotId: null,
+      replyText: 'ok',
+    };
+
+    const r1 = processConversationTurn({ tenant, conversation: startConv, agentOutput: offTopicOutput, nowIso: NOW });
+    expect(r1.nextConversation.mode).toBe('BOT');
+    expect(r1.nextConversation.offTopicCount).toBe(1);
+    expect(r1.outbound.text).toContain('consultas jurídicas');
+    expect(r1.outbound.text).not.toContain('tu resumen del hecho');
+
+    const r2 = processConversationTurn({ tenant, conversation: r1.nextConversation, agentOutput: offTopicOutput, nowIso: NOW });
+    expect(r2.nextConversation.mode).toBe('BOT');
+    expect(r2.nextConversation.offTopicCount).toBe(2);
+
+    const r3 = processConversationTurn({ tenant, conversation: r2.nextConversation, agentOutput: offTopicOutput, nowIso: NOW });
+    expect(r3.nextConversation.mode).toBe('CLOSED');
+    expect(r3.nextConversation.offTopicCount).toBe(0);
+    expect(r3.nextConversation.collectedData).toEqual({ fullName: 'Andrés Cejas' });
+    expect(r3.outbound.text).toContain('cerrada esta gestión');
   });
 });
