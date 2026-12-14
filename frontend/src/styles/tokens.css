@@ -1,0 +1,52 @@
+/* ==========================================================================
+   Design Tokens — @agente (SaaS Recepción Jurídica · Argentina)
+   Paleta: Light Mode ejecutivo (canvas neutro + verde esmeralda jurídico)
+   Todos los pares texto/fondo >= 4.5:1 y bordes de controles >= 3.0:1 (WCAG 2.1 AA)
+   ========================================================================== */
+
+:root {
+  /* Superficies */
+  --c-canvas: #F5F7F9;
+  --c-surface: #FFFFFF;
+  --c-surface-alt: #EDF1F5;
+
+  /* Tipografía / Tintas */
+  --c-ink: #0F172A;
+  --c-ink-2: #334155;
+  --c-ink-3: #526071;
+
+  /* Líneas y bordes */
+  --c-line: #CBD5E1;
+  --c-line-control: #7B8794;
+
+  /* Acento principal (Verde esmeralda ejecutivo — jurídico + WhatsApp) */
+  --c-accent: #0F6B4E;
+  --c-accent-hover: #0B553E;
+  --c-accent-soft: #E6F4EF;
+  --c-accent-ink: #0B553E;
+
+  /* Semánticos */
+  --c-success: #116530;
+  --c-success-soft: #E6F6EC;
+  --c-warning: #92400E;
+  --c-warning-soft: #FEF3C7;
+  --c-danger: #B91C1C;
+  --c-danger-hover: #991B1B;
+  --c-danger-soft: #FEE2E2;
+  --c-info: #1D4ED8;
+  --c-info-soft: #DBEAFE;
+
+  /* Tipografía */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Radios */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 9999px;
+
+  /* Sombras */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.10);
+}

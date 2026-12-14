@@ -1,6 +1,16 @@
 import { LEGAL_PRACTICE_AREAS_AR } from '@agente/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
+import {
+  Button,
+  ErrorBanner,
+  Input,
+  Pill,
+  Select,
+  SkeletonBlock,
+  Textarea,
+  Toast,
+} from '../components/ui';
 import { panelApi } from '../lib/api';
 
 const WEEKDAYS = [
@@ -12,6 +22,17 @@ const WEEKDAYS = [
   { id: 6, label: 'Sáb' },
   { id: 0, label: 'Dom' },
 ] as const;
+
+const AREA_LABELS: Record<string, string> = {
+  laboral: 'Laboral',
+  familia: 'Familia',
+  civil: 'Civil',
+  penal: 'Penal',
+  sucesiones: 'Sucesiones',
+  accidentes: 'Accidentes',
+  comercial: 'Comercial',
+  otro: 'Otro',
+};
 
 export function SettingsPage() {
   const qc = useQueryClient();
@@ -31,7 +52,8 @@ export function SettingsPage() {
   const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [slotDurationMin, setSlotDurationMin] = useState(30);
   const [bufferMin, setBufferMin] = useState(15);
-  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'danger' } | null>(null);
+  const [connectingCal, setConnectingCal] = useState(false);
 
   useEffect(() => {
     const t = tenantQuery.data?.tenant;
@@ -55,15 +77,29 @@ export function SettingsPage() {
   const saveMutation = useMutation({
     mutationFn: panelApi.patchTenant,
     onSuccess: () => {
-      setSavedMsg('Configuración guardada correctamente.');
+      setToast({ message: 'Configuración guardada correctamente.', tone: 'success' });
       void qc.invalidateQueries({ queryKey: ['tenant'] });
-      setTimeout(() => setSavedMsg(null), 3000);
+    },
+    onError: () => {
+      setToast({
+        message: 'No pudimos guardar los cambios. Revisá los datos e intentá nuevamente.',
+        tone: 'danger',
+      });
     },
   });
 
   async function handleConnectCalendar() {
-    const { authUrl } = await panelApi.getCalendarAuthUrl();
-    window.location.href = authUrl;
+    setConnectingCal(true);
+    try {
+      const { authUrl } = await panelApi.getCalendarAuthUrl();
+      window.location.href = authUrl;
+    } catch {
+      setConnectingCal(false);
+      setToast({
+        message: 'No pudimos iniciar la conexión con Google Calendar. Intentá en unos segundos.',
+        tone: 'danger',
+      });
+    }
   }
 
   function toggleArea(area: string) {
@@ -101,243 +137,331 @@ export function SettingsPage() {
     });
   }
 
-  if (tenantQuery.isLoading) return <p className="text-sm text-slate-400">Cargando configuración...</p>;
+  if (tenantQuery.isLoading) {
+    return (
+      <div className="max-w-3xl space-y-5">
+        <div className="space-y-2">
+          <SkeletonBlock className="h-6 w-56" />
+          <SkeletonBlock className="h-4 w-80" />
+        </div>
+        <div className="rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-5 space-y-3">
+          <SkeletonBlock className="h-5 w-40" />
+          <SkeletonBlock className="h-4 w-64" />
+        </div>
+        <div className="rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-5 space-y-4">
+          <SkeletonBlock className="h-10 w-full" />
+          <SkeletonBlock className="h-10 w-full" />
+          <SkeletonBlock className="h-24 w-full" />
+        </div>
+      </div>
+    );
+  }
+
   if (tenantQuery.error) {
     return (
-      <p className="text-sm text-rose-400">
-        Error: {(tenantQuery.error as Error).message}
-      </p>
+      <div className="max-w-3xl">
+        <ErrorBanner
+          message="No pudimos cargar la configuración del estudio. Verificá tu conexión e intentá nuevamente."
+          onRetry={() => void tenantQuery.refetch()}
+        />
+      </div>
     );
   }
 
   const calendarConnected = tenantQuery.data?.calendarConnected ?? false;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-white">Configuración del Estudio</h1>
-        <p className="text-xs text-slate-400">
-          Parámetros operativos del asistente virtual (los guardrails legales de seguridad están protegidos).
+        <h1 className="text-xl font-bold text-[var(--c-ink)]">Configuración del Estudio</h1>
+        <p className="text-xs text-[var(--c-ink-3)] mt-0.5">
+          Ajustá cómo atiende, filtra y agenda el asistente. Los avisos legales y límites de seguridad permanecen protegidos.
         </p>
       </div>
 
-      {/* Conexión Google Calendar */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-white">Google Calendar</h2>
-          <p className="text-xs text-slate-400">
-            Estado:{' '}
-            <strong className={calendarConnected ? 'text-emerald-400' : 'text-amber-400'}>
+      {/* Integración Google Calendar */}
+      <section className="rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-5 shadow-[var(--shadow-xs)] flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-sm font-bold text-[var(--c-ink)]">Google Calendar</h2>
+            <Pill tone={calendarConnected ? 'success' : 'warning'}>
               {calendarConnected ? 'Conectado' : 'Pendiente de conexión'}
-            </strong>
+            </Pill>
+          </div>
+          <p className="text-xs text-[var(--c-ink-3)]">
+            {calendarConnected
+              ? 'El asistente consulta tu disponibilidad real y carga las citas automáticamente.'
+              : 'Conectá tu cuenta de Google para ofrecer horarios reales en WhatsApp.'}
           </p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant={calendarConnected ? 'secondary' : 'primary'}
+          size="sm"
+          disabled={connectingCal}
           onClick={() => void handleConnectCalendar()}
-          className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white"
         >
-          {calendarConnected ? 'Reconectar Google Calendar' : 'Conectar Google Calendar'}
-        </button>
-      </div>
+          {connectingCal
+            ? 'Redirigiendo...'
+            : calendarConnected
+              ? 'Reconectar Calendar'
+              : 'Conectar Google Calendar'}
+        </Button>
+      </section>
 
-      {/* Formulario de reglas del estudio */}
+      {/* Formulario principal */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-5"
+        className="rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-5 sm:p-6 shadow-[var(--shadow-xs)] space-y-6"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Bloque 1: Identidad */}
+        <div className="space-y-4">
+          <h2 className="text-sm font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
+            Identidad y alertas
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="cfg-name"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Nombre del estudio
+              </label>
+              <Input
+                id="cfg-name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="cfg-alert"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                WhatsApp para alertas (urgencias y citas)
+              </label>
+              <Input
+                id="cfg-alert"
+                value={urgentAlertContact}
+                onChange={(e) => setUrgentAlertContact(e.target.value)}
+                placeholder="+549351XXXXXXXX"
+              />
+            </div>
+          </div>
+
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Nombre del estudio
+            <label
+              htmlFor="cfg-tone"
+              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+            >
+              Tono de atención
             </label>
-            <input
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+            <Input
+              id="cfg-tone"
+              value={tone}
+              onChange={(e) => setTone(e.target.value)}
               required
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              WhatsApp para alertas urgentes (E.164)
+            <label
+              htmlFor="cfg-pricing"
+              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+            >
+              Respuesta sobre honorarios / costos (cuando el cliente pregunta precios)
             </label>
-            <input
-              value={urgentAlertContact}
-              onChange={(e) => setUrgentAlertContact(e.target.value)}
-              placeholder="+54911XXXXXXXX"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            <Textarea
+              id="cfg-pricing"
+              value={pricingPolicyMessage}
+              onChange={(e) => setPricingPolicyMessage(e.target.value)}
+              rows={2}
+              maxLength={400}
             />
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">
-            Tono de atención
-          </label>
-          <input
-            value={tone}
-            onChange={(e) => setTone(e.target.value)}
-            required
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1">
-            Respuesta sobre costos / honorarios (cuando el cliente pregunta precios)
-          </label>
-          <textarea
-            value={pricingPolicyMessage}
-            onChange={(e) => setPricingPolicyMessage(e.target.value)}
-            rows={2}
-            maxLength={400}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-2">
-            Áreas legales que trabaja el estudio (las demás se descartan cortésmente)
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {/* Bloque 2: Áreas legales */}
+        <div className="space-y-3">
+          <div className="border-b border-[var(--c-line)] pb-2">
+            <h2 className="text-sm font-bold text-[var(--c-ink)]">Áreas legales aceptadas</h2>
+            <p className="text-xs text-[var(--c-ink-3)] mt-0.5">
+              Las consultas de áreas sin tildar se descartan cortésmente de forma automática.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {LEGAL_PRACTICE_AREAS_AR.map((area) => {
               const checked = acceptedAreas.includes(area);
               return (
                 <label
                   key={area}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs cursor-pointer capitalize ${
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-[var(--r-md)] border text-xs font-semibold cursor-pointer transition ${
                     checked
-                      ? 'border-sky-500 bg-sky-950/50 text-white'
-                      : 'border-slate-700 bg-slate-950 text-slate-400'
+                      ? 'border-[var(--c-accent)] bg-[var(--c-accent-soft)] text-[var(--c-accent-ink)]'
+                      : 'border-[var(--c-line-control)] bg-[var(--c-surface)] text-[var(--c-ink-2)] hover:bg-[var(--c-surface-alt)]'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleArea(area)}
-                    className="accent-sky-500"
+                    className="accent-[var(--c-accent)] h-3.5 w-3.5"
                   />
-                  {area}
+                  <span>{AREA_LABELS[area] ?? area}</span>
                 </label>
               );
             })}
           </div>
+          {acceptedAreas.length === 0 && (
+            <p className="text-xs font-medium text-[var(--c-danger)]">
+              Seleccioná al menos un área para guardar la configuración.
+            </p>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Modo de agendamiento
-            </label>
-            <select
-              value={bookingMode}
-              onChange={(e) => setBookingMode(e.target.value as 'direct' | 'pre_booking')}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-            >
-              <option value="pre_booking">Pre-reserva (a confirmar)</option>
-              <option value="direct">Reserva directa automática</option>
-            </select>
+        {/* Bloque 3: Agenda */}
+        <div className="space-y-4">
+          <h2 className="text-sm font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
+            Reglas de agenda
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-6">
+              <label
+                htmlFor="cfg-mode"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Modo de agendamiento
+              </label>
+              <Select
+                id="cfg-mode"
+                value={bookingMode}
+                onChange={(e) => setBookingMode(e.target.value as 'direct' | 'pre_booking')}
+              >
+                <option value="pre_booking">Pre-reserva (a confirmar por el estudio)</option>
+                <option value="direct">Reserva directa automática</option>
+              </Select>
+            </div>
+            <div className="sm:col-span-3">
+              <label
+                htmlFor="cfg-start"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Hora inicio (AR)
+              </label>
+              <Input
+                id="cfg-start"
+                type="number"
+                min={0}
+                max={23}
+                value={startHour}
+                onChange={(e) => setStartHour(Number(e.target.value))}
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label
+                htmlFor="cfg-end"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Hora fin (AR)
+              </label>
+              <Input
+                id="cfg-end"
+                type="number"
+                min={1}
+                max={24}
+                value={endHour}
+                onChange={(e) => setEndHour(Number(e.target.value))}
+              />
+            </div>
           </div>
+
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Hora inicio (AR)
-            </label>
-            <input
-              type="number"
-              min={0}
-              max={23}
-              value={startHour}
-              onChange={(e) => setStartHour(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-            />
+            <span className="block text-xs font-semibold text-[var(--c-ink-2)] mb-2">
+              Días laborales de atención
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {WEEKDAYS.map((d) => {
+                const checked = workingDays.includes(d.id);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    aria-pressed={checked}
+                    onClick={() => toggleDay(d.id)}
+                    className={`px-3.5 py-1.5 rounded-[var(--r-md)] border text-xs font-semibold transition ${
+                      checked
+                        ? 'border-[var(--c-accent)] bg-[var(--c-accent-soft)] text-[var(--c-accent-ink)]'
+                        : 'border-[var(--c-line-control)] bg-[var(--c-surface)] text-[var(--c-ink-2)] hover:bg-[var(--c-surface-alt)]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
+            {workingDays.length === 0 && (
+              <p className="mt-1.5 text-xs font-medium text-[var(--c-danger)]">
+                Elegí al menos un día laboral.
+              </p>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Hora fin (AR)
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={24}
-              value={endHour}
-              onChange={(e) => setEndHour(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-            />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label
+                htmlFor="cfg-duration"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Duración de cada reunión
+              </label>
+              <Select
+                id="cfg-duration"
+                value={slotDurationMin}
+                onChange={(e) => setSlotDurationMin(Number(e.target.value))}
+              >
+                <option value={15}>15 minutos</option>
+                <option value={30}>30 minutos</option>
+                <option value={45}>45 minutos</option>
+                <option value={60}>60 minutos</option>
+                <option value={90}>90 minutos</option>
+              </Select>
+            </div>
+            <div>
+              <label
+                htmlFor="cfg-buffer"
+                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              >
+                Pausa entre reuniones (colchón)
+              </label>
+              <Select
+                id="cfg-buffer"
+                value={bufferMin}
+                onChange={(e) => setBufferMin(Number(e.target.value))}
+              >
+                <option value={0}>Sin pausa (0 min)</option>
+                <option value={10}>10 minutos</option>
+                <option value={15}>15 minutos</option>
+                <option value={30}>30 minutos</option>
+              </Select>
+            </div>
           </div>
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-2">
-            Días laborales de atención
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {WEEKDAYS.map((d) => {
-              const checked = workingDays.includes(d.id);
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => toggleDay(d.id)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
-                    checked
-                      ? 'border-sky-500 bg-sky-950/60 text-white'
-                      : 'border-slate-700 bg-slate-950 text-slate-400'
-                  }`}
-                >
-                  {d.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Duración de cada reunión
-            </label>
-            <select
-              value={slotDurationMin}
-              onChange={(e) => setSlotDurationMin(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-            >
-              <option value={15}>15 minutos</option>
-              <option value={30}>30 minutos</option>
-              <option value={45}>45 minutos</option>
-              <option value={60}>60 minutos</option>
-              <option value={90}>90 minutos</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Pausa entre reuniones (colchón)
-            </label>
-            <select
-              value={bufferMin}
-              onChange={(e) => setBufferMin(Number(e.target.value))}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-            >
-              <option value={0}>Sin pausa (0 min)</option>
-              <option value={10}>10 minutos</option>
-              <option value={15}>15 minutos</option>
-              <option value={30}>30 minutos</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-emerald-400">{savedMsg ?? ''}</span>
-          <button
+        <div className="flex items-center justify-end pt-2 border-t border-[var(--c-line)]">
+          <Button
             type="submit"
             disabled={saveMutation.isPending || acceptedAreas.length === 0 || workingDays.length === 0}
-            className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-sm font-semibold text-white"
           >
             {saveMutation.isPending ? 'Guardando...' : 'Guardar cambios'}
-          </button>
+          </Button>
         </div>
       </form>
+
+      {toast && (
+        <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />
+      )}
     </div>
   );
 }

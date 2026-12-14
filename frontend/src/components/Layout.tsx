@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../lib/auth';
+import { Button } from './ui';
 
 export function Layout() {
   const { user, logout } = useAuthStore();
@@ -10,10 +11,10 @@ export function Layout() {
     return (
       <Link
         to={to}
-        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+        className={`px-3 py-1.5 rounded-[var(--r-md)] text-sm font-semibold transition whitespace-nowrap ${
           active
-            ? 'bg-sky-600 text-white'
-            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+            ? 'bg-[var(--c-accent-soft)] text-[var(--c-accent-ink)]'
+            : 'text-[var(--c-ink-2)] hover:bg-[var(--c-surface-alt)] hover:text-[var(--c-ink)]'
         }`}
       >
         {label}
@@ -22,27 +23,38 @@ export function Layout() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="font-bold text-base tracking-tight text-white">@agente</span>
-          <nav className="flex items-center gap-1.5">
-            {navLink('/leads', 'Leads y Chats')}
-            {navLink('/settings', 'Configuración')}
-          </nav>
-        </div>
-        <div className="flex items-center gap-3 text-xs text-slate-400">
-          <span className="hidden sm:inline">{user?.email}</span>
-          <button
-            onClick={() => void logout()}
-            className="px-3 py-1.5 rounded-md border border-slate-700 hover:bg-slate-800 text-slate-200 font-medium"
-          >
-            Salir
-          </button>
+    <div className="min-h-screen flex flex-col bg-[var(--c-canvas)] text-[var(--c-ink)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--c-line)] bg-[var(--c-surface)]/95 backdrop-blur px-4 sm:px-6 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+            <Link to="/leads" className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] bg-[var(--c-accent)] text-white text-xs font-bold">
+                @
+              </span>
+              <span className="font-bold text-base tracking-tight text-[var(--c-ink)]">
+                agente
+              </span>
+            </Link>
+            <nav className="flex items-center gap-1" aria-label="Navegación principal">
+              {navLink('/leads', 'Consultas')}
+              {navLink('/settings', 'Configuración')}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {user?.email && (
+              <span className="hidden md:inline text-xs font-medium text-[var(--c-ink-3)]">
+                {user.email}
+              </span>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => void logout()}>
+              Salir
+            </Button>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
         <Outlet />
       </main>
     </div>

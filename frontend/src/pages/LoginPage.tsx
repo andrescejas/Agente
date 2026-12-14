@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button, ErrorBanner, Input } from '../components/ui';
 import { isLocalDevAuthEnabled, useAuthStore } from '../lib/auth';
 
 export function LoginPage() {
@@ -23,67 +24,80 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-5">
-        <div>
-          <h1 className="text-xl font-bold text-white">@agente — Panel Jurídico</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Ingresá con tu cuenta del estudio para gestionar leads y agenda.
+    <div className="min-h-screen flex items-center justify-center bg-[var(--c-canvas)] px-4 py-8">
+      <div className="w-full max-w-sm rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-6 sm:p-7 shadow-[var(--shadow-sm)] space-y-5">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-md)] bg-[var(--c-accent)] text-white text-sm font-bold">
+              @
+            </span>
+            <span className="text-base font-bold tracking-tight text-[var(--c-ink)]">agente</span>
+          </div>
+          <h1 className="text-xl font-bold text-[var(--c-ink)] pt-1">Panel del Estudio</h1>
+          <p className="text-xs text-[var(--c-ink-3)]">
+            Ingresá con tu cuenta para gestionar consultas, citas y configuración.
           </p>
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Email</label>
-            <input
+            <label
+              htmlFor="login-email"
+              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+            >
+              Correo electrónico
+            </label>
+            <Input
+              id="login-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500"
               placeholder="abogado@estudio.com"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Contraseña</label>
-            <input
+            <label
+              htmlFor="login-password"
+              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+            >
+              Contraseña
+            </label>
+            <Input
+              id="login-password"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-500"
+              placeholder="••••••••"
             />
           </div>
 
           {error && (
-            <p className="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 rounded-md p-2">
-              {error}
-            </p>
+            <ErrorBanner message="No pudimos iniciar sesión. Verificá tu correo y contraseña e intentá nuevamente." />
           )}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 py-2 text-sm font-semibold text-white transition"
-          >
+          <Button type="submit" disabled={submitting} className="w-full">
             {submitting ? 'Ingresando...' : 'Ingresar'}
-          </button>
+          </Button>
         </form>
 
         {isLocalDevAuthEnabled && (
-          <div className="pt-3 border-t border-slate-800">
-            <button
-              type="button"
+          <div className="pt-4 border-t border-[var(--c-line)] space-y-1.5">
+            <Button
+              variant="secondary"
+              className="w-full"
               onClick={() => {
                 loginLocalDev();
                 navigate('/leads', { replace: true });
               }}
-              className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-sm font-semibold text-white transition"
             >
               Entrar en modo local (sin Firebase)
-            </button>
-            <p className="text-[11px] text-slate-400 mt-1.5 text-center">
-              Conecta directo con tu servidor local en localhost:8080
+            </Button>
+            <p className="text-xs text-[var(--c-ink-3)] text-center">
+              Conecta directo con el servidor local en localhost:8080
             </p>
           </div>
         )}

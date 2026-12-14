@@ -10,8 +10,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuthStore();
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-400 text-sm">
-        Cargando sesión...
+      <div className="min-h-screen flex items-center justify-center bg-[var(--c-canvas)] text-[var(--c-ink-3)] text-sm font-medium">
+        Cargando tu sesión...
       </div>
     );
   }
