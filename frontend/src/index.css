@@ -10,6 +10,7 @@
     background-color: var(--c-canvas);
     color: var(--c-ink);
     font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.5;
   }
 }

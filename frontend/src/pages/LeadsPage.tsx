@@ -218,8 +218,8 @@ export function LeadsPage() {
       {/* Encabezado */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[var(--c-ink)]">Consultas y Agenda</h1>
-          <p className="text-xs text-[var(--c-ink-3)] mt-0.5">
+          <h1 className="text-2xl font-bold text-[var(--c-ink)] tracking-tight">Consultas y Agenda</h1>
+          <p className="text-sm text-[var(--c-ink-3)] mt-0.5">
             Leads recibidos por WhatsApp, filtrados y listos para seguimiento.
           </p>
         </div>
@@ -544,17 +544,17 @@ export function LeadsPage() {
               </div>
 
               {/* Ficha estructurada del caso */}
-              <div className="rounded-[var(--r-md)] bg-[var(--c-canvas)] border border-[var(--c-line)] p-4 space-y-2.5">
+              <div className="rounded-[var(--r-md)] bg-[var(--c-canvas)] border border-[var(--c-line)] p-4 space-y-3">
                 <p className="text-xs font-bold uppercase tracking-wide text-[var(--c-ink-3)]">
                   Ficha extraída del caso
                 </p>
 
                 {Object.keys(activeDetail.collectedData).length === 0 ? (
-                  <p className="text-xs text-[var(--c-ink-3)]">
+                  <p className="text-sm text-[var(--c-ink-3)]">
                     Todavía no se extrajeron datos del caso.
                   </p>
                 ) : (
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 text-sm">
                     {Object.entries(activeDetail.collectedData).map(([k, v]) => {
                       const label = FIELD_LABELS[k] ?? k;
                       const formattedVal =
@@ -563,8 +563,8 @@ export function LeadsPage() {
                           : String(v ?? '—');
                       return (
                         <div key={k} className="min-w-0">
-                          <dt className="text-[var(--c-ink-3)] font-medium">{label}</dt>
-                          <dd className="text-[var(--c-ink)] font-semibold break-words">
+                          <dt className="text-xs text-[var(--c-ink-3)] font-medium">{label}</dt>
+                          <dd className="text-[var(--c-ink)] font-semibold break-words mt-0.5">
                             {formattedVal}
                           </dd>
                         </div>
@@ -574,7 +574,7 @@ export function LeadsPage() {
                 )}
 
                 {activeDetail.bookedSlot && (
-                  <div className="pt-2.5 border-t border-[var(--c-line)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="pt-2.5 border-t border-[var(--c-line)] flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="font-semibold text-[var(--c-success)]">
                       Cita registrada: {activeDetail.bookedSlot.label}
                     </span>
@@ -584,28 +584,28 @@ export function LeadsPage() {
               </div>
 
               {/* Historial de mensajes */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wide text-[var(--c-ink-3)]">
                   Historial de conversación
                 </p>
-                <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+                <div className="space-y-2.5 max-h-[440px] overflow-y-auto pr-1">
                   {detailQuery.data!.messages.length === 0 ? (
-                    <p className="text-xs text-[var(--c-ink-3)]">Sin mensajes registrados.</p>
+                    <p className="text-sm text-[var(--c-ink-3)]">Sin mensajes registrados.</p>
                   ) : (
                     detailQuery.data!.messages.map((m) => {
                       const isInbound = m.direction === 'IN';
                       return (
                         <div
                           key={m.messageId}
-                          className={`rounded-[var(--r-md)] px-3.5 py-2.5 text-xs whitespace-pre-wrap max-w-[88%] border ${
+                          className={`rounded-[var(--r-md)] px-4 py-2.5 text-sm whitespace-pre-wrap max-w-[88%] border ${
                             isInbound
                               ? 'bg-[var(--c-surface-alt)] border-[var(--c-line)] text-[var(--c-ink)] mr-auto'
-                              : 'bg-[var(--c-accent-soft)] border-[var(--c-accent)]/25 text-[var(--c-ink)] ml-auto'
+                              : 'bg-[var(--c-accent-soft)] border-[var(--c-accent)]/30 text-[var(--c-ink)] ml-auto'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-3 mb-1 text-[11px] text-[var(--c-ink-3)] font-medium">
+                          <div className="flex items-center justify-between gap-3 mb-1 text-xs text-[var(--c-ink-3)] font-semibold">
                             <span>{SENDER_LABELS[m.sender] ?? m.sender}</span>
-                            <span className="tabular-nums">{formatDateTimeAr(m.createdAtIso)}</span>
+                            <span className="tabular-nums font-medium">{formatDateTimeAr(m.createdAtIso)}</span>
                           </div>
                           <p className="leading-relaxed text-[var(--c-ink)]">
                             {formatMessageContent(m)}

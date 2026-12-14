@@ -173,8 +173,8 @@ export function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-[var(--c-ink)]">Configuración del Estudio</h1>
-        <p className="text-xs text-[var(--c-ink-3)] mt-0.5">
+        <h1 className="text-2xl font-bold text-[var(--c-ink)] tracking-tight">Configuración del Estudio</h1>
+        <p className="text-sm text-[var(--c-ink-3)] mt-0.5">
           Ajustá cómo atiende, filtra y agenda el asistente. Los avisos legales y límites de seguridad permanecen protegidos.
         </p>
       </div>
@@ -188,7 +188,7 @@ export function SettingsPage() {
               {calendarConnected ? 'Conectado' : 'Pendiente de conexión'}
             </Pill>
           </div>
-          <p className="text-xs text-[var(--c-ink-3)]">
+          <p className="text-sm text-[var(--c-ink-3)]">
             {calendarConnected
               ? 'El asistente consulta tu disponibilidad real y carga las citas automáticamente.'
               : 'Conectá tu cuenta de Google para ofrecer horarios reales en WhatsApp.'}
@@ -222,7 +222,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="cfg-name"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Nombre del estudio
               </label>
@@ -237,7 +237,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="cfg-alert"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 WhatsApp para alertas (urgencias y citas)
               </label>
@@ -296,7 +296,7 @@ export function SettingsPage() {
               return (
                 <label
                   key={area}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-[var(--r-md)] border text-xs font-semibold cursor-pointer transition ${
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-[var(--r-md)] border text-sm font-semibold cursor-pointer transition ${
                     checked
                       ? 'border-[var(--c-accent)] bg-[var(--c-accent-soft)] text-[var(--c-accent-ink)]'
                       : 'border-[var(--c-line-control)] bg-[var(--c-surface)] text-[var(--c-ink-2)] hover:bg-[var(--c-surface-alt)]'
@@ -330,7 +330,7 @@ export function SettingsPage() {
             <div className="sm:col-span-6">
               <label
                 htmlFor="cfg-mode"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Modo de agendamiento
               </label>
@@ -346,7 +346,7 @@ export function SettingsPage() {
             <div className="sm:col-span-3">
               <label
                 htmlFor="cfg-start"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Hora inicio (AR)
               </label>
@@ -362,7 +362,7 @@ export function SettingsPage() {
             <div className="sm:col-span-3">
               <label
                 htmlFor="cfg-end"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Hora fin (AR)
               </label>
@@ -412,7 +412,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="cfg-duration"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Duración de cada reunión
               </label>
@@ -431,7 +431,7 @@ export function SettingsPage() {
             <div>
               <label
                 htmlFor="cfg-buffer"
-                className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+                className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
               >
                 Pausa entre reuniones (colchón)
               </label>
