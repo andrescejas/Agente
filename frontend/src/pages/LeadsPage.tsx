@@ -332,7 +332,7 @@ export function LeadsPage() {
             selectedId ? 'hidden lg:block' : 'block'
           }`}
         >
-          <div className="px-4 py-2.5 bg-[var(--c-surface-alt)] border-b border-[var(--c-line)] flex items-center justify-between text-xs font-semibold text-[var(--c-ink-3)]">
+          <div className="px-4 py-2.5 bg-[var(--c-surface-alt)] border-b border-[var(--c-line)] flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-[var(--c-ink-3)]">
             <span>Consultas ({filtered.length})</span>
             <span>Última actividad</span>
           </div>
@@ -396,14 +396,14 @@ export function LeadsPage() {
                         <Pill tone={stateInfo.tone}>{stateInfo.label}</Pill>
                       </div>
 
-                      <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-[var(--c-ink-3)]">
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-sm text-[var(--c-ink-3)]">
                         <span className="truncate">
                           {c.contactPhoneE164} ·{' '}
                           <strong className="font-semibold text-[var(--c-ink-2)]">
                             {areaLabel}
                           </strong>
                         </span>
-                        <span className="shrink-0 tabular-nums">
+                        <span className="shrink-0 text-xs tabular-nums">
                           {formatDateTimeAr(c.updatedAtIso)}
                         </span>
                       </div>
@@ -469,7 +469,7 @@ export function LeadsPage() {
                       {(STATE_META[activeDetail.fsmState] ?? { label: activeDetail.fsmState }).label}
                     </Pill>
                   </div>
-                  <p className="text-xs text-[var(--c-ink-3)]">
+                  <p className="text-sm text-[var(--c-ink-3)]">
                     {activeDetail.contactPhoneE164} · Actualizado{' '}
                     {formatDateTimeAr(activeDetail.updatedAtIso)}
                   </p>

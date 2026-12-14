@@ -131,8 +131,8 @@ export function KpiCard({
       className={`w-full text-left rounded-[var(--r-lg)] border p-4 shadow-[var(--shadow-xs)] transition hover:border-[var(--c-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--c-accent)] ${baseBorder}`}
     >
       <p
-        className={`text-xs font-semibold ${
-          highlight ? 'text-[var(--c-warning)]' : 'text-[var(--c-ink-3)]'
+        className={`text-sm font-semibold ${
+          highlight ? 'text-[var(--c-warning)]' : 'text-[var(--c-ink-2)]'
         }`}
       >
         {label}

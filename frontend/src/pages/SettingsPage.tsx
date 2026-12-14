@@ -183,7 +183,7 @@ export function SettingsPage() {
       <section className="rounded-[var(--r-lg)] border border-[var(--c-line)] bg-[var(--c-surface)] p-5 shadow-[var(--shadow-xs)] flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-sm font-bold text-[var(--c-ink)]">Google Calendar</h2>
+            <h2 className="text-base font-bold text-[var(--c-ink)]">Google Calendar</h2>
             <Pill tone={calendarConnected ? 'success' : 'warning'}>
               {calendarConnected ? 'Conectado' : 'Pendiente de conexión'}
             </Pill>
@@ -215,7 +215,7 @@ export function SettingsPage() {
       >
         {/* Bloque 1: Identidad */}
         <div className="space-y-4">
-          <h2 className="text-sm font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
+          <h2 className="text-base font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
             Identidad y alertas
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -253,7 +253,7 @@ export function SettingsPage() {
           <div>
             <label
               htmlFor="cfg-tone"
-              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
             >
               Tono de atención
             </label>
@@ -268,7 +268,7 @@ export function SettingsPage() {
           <div>
             <label
               htmlFor="cfg-pricing"
-              className="block text-xs font-semibold text-[var(--c-ink-2)] mb-1.5"
+              className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
             >
               Respuesta sobre honorarios / costos (cuando el cliente pregunta precios)
             </label>
@@ -285,8 +285,8 @@ export function SettingsPage() {
         {/* Bloque 2: Áreas legales */}
         <div className="space-y-3">
           <div className="border-b border-[var(--c-line)] pb-2">
-            <h2 className="text-sm font-bold text-[var(--c-ink)]">Áreas legales aceptadas</h2>
-            <p className="text-xs text-[var(--c-ink-3)] mt-0.5">
+            <h2 className="text-base font-bold text-[var(--c-ink)]">Áreas legales aceptadas</h2>
+            <p className="text-sm text-[var(--c-ink-3)] mt-0.5">
               Las consultas de áreas sin tildar se descartan cortésmente de forma automática.
             </p>
           </div>
@@ -322,7 +322,7 @@ export function SettingsPage() {
 
         {/* Bloque 3: Agenda */}
         <div className="space-y-4">
-          <h2 className="text-sm font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
+          <h2 className="text-base font-bold text-[var(--c-ink)] border-b border-[var(--c-line)] pb-2">
             Reglas de agenda
           </h2>
 
@@ -378,7 +378,7 @@ export function SettingsPage() {
           </div>
 
           <div>
-            <span className="block text-xs font-semibold text-[var(--c-ink-2)] mb-2">
+            <span className="block text-sm font-semibold text-[var(--c-ink-2)] mb-2">
               Días laborales de atención
             </span>
             <div className="flex flex-wrap gap-2">
@@ -390,7 +390,7 @@ export function SettingsPage() {
                     type="button"
                     aria-pressed={checked}
                     onClick={() => toggleDay(d.id)}
-                    className={`px-3.5 py-1.5 rounded-[var(--r-md)] border text-xs font-semibold transition ${
+                    className={`px-3.5 py-1.5 rounded-[var(--r-md)] border text-sm font-semibold transition ${
                       checked
                         ? 'border-[var(--c-accent)] bg-[var(--c-accent-soft)] text-[var(--c-accent-ink)]'
                         : 'border-[var(--c-line-control)] bg-[var(--c-surface)] text-[var(--c-ink-2)] hover:bg-[var(--c-surface-alt)]'
