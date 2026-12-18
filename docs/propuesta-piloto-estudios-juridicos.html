@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Propuesta Piloto · Recepción Inteligente para Estudios Jurídicos</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #E6ECF2;
+      color: #0B1220;
+      padding: 16px 10px;
+      line-height: 1.42;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      max-width: 794px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #B4C0CE;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0F2922 0%, #0D6448 100%);
+      color: #FFFFFF;
+      padding: 28px 36px 24px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .hero p {
+      font-size: 13.5px;
+      color: #E2EFEA;
+    }
+    .content {
+      padding: 24px 36px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #0D6448;
+      border-bottom: 2px solid #DCF2EA;
+      padding-bottom: 5px;
+      margin-bottom: 10px;
+    }
+    .list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+      color: #1E293B;
+    }
+    .list li {
+      padding-left: 18px;
+      position: relative;
+    }
+    .list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: #0D6448;
+      font-weight: 800;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .card {
+      background: #F5F7F9;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card.highlight {
+      background: #DCF2EA;
+      border-color: #0D6448;
+    }
+    .card h3 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0B1220;
+      margin-bottom: 8px;
+    }
+    .card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: #1E293B;
+    }
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(13, 100, 72, 0.18);
+      font-size: 13px;
+    }
+    .price-row:last-of-type { border-bottom: none; }
+    .price-val {
+      font-weight: 800;
+      color: #094D37;
+      font-size: 14px;
+    }
+    .note {
+      font-size: 11.5px;
+      color: #3B495B;
+      margin-top: 8px;
+    }
+    .footer {
+      background: #0F2922;
+      color: #E2EFEA;
+      padding: 14px 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .footer strong { color: #FFFFFF; }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .page { border: none; border-radius: 0; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <span class="eyebrow">Propuesta de Piloto · Cupo 3 Estudios</span>
+      <h1>Recepción Inteligente por WhatsApp</h1>
+      <p>Puesta en marcha asistida de 30 días para filtrar consultas nuevas y pre-reservar reuniones en Google Calendar.</p>
+    </header>
+
+    <main class="content">
+      <section>
+        <h2 class="section-title">1. Qué incluye durante el piloto</h2>
+        <ul class="list">
+          <li><strong>Atención 24/7 en texto y notas de voz:</strong> responde en segundos, sin menús fríos ("marque 1").</li>
+          <li><strong>Filtro por especialidades:</strong> toma solo las áreas legales que trabaja el estudio y descarta cortésmente las demás.</li>
+          <li><strong>Ficha completa + resguardo legal:</strong> junta nombre, localidad, motivo y urgencia, informa tu política oficial de honorarios, incluye aviso <strong>Ley 25.326</strong> y <strong>jamás asesora legalmente</strong>.</li>
+          <li><strong>Agenda real en Google Calendar:</strong> ofrece hasta 3 horarios libres con botones, crea la <strong>[PRE-RESERVA]</strong> sin doble turno y manda alertas inmediatas a tu WhatsApp privado.</li>
+          <li><strong>Panel web del estudio:</strong> para ver leads, editar áreas/horarios y pausar o reanudar el asistente en 1 clic.</li>
+        </ul>
+      </section>
+
+      <section class="grid-2">
+        <div class="card">
+          <h3>2. Qué necesitamos para activarlo (15 min)</h3>
+          <ul>
+            <li><strong>1. Línea dedicada:</strong> un chip prepago nuevo, el fijo del estudio o línea exclusiva de consultas. <em>No tocamos tu WhatsApp personal ni tus chats actuales.</em></li>
+            <li><strong>2. Google Calendar:</strong> se conecta en 1 clic desde el panel.</li>
+            <li><strong>3. Reglas iniciales:</strong> áreas aceptadas, días/horarios, duración de turnos y texto sobre honorarios.</li>
+          </ul>
+        </div>
+
+        <div class="card highlight">
+          <h3>3. Condiciones Piloto Fundadores</h3>
+          <div class="price-row">
+            <span>Puesta en marcha (Setup)</span>
+            <span class="price-val">$0</span>
+          </div>
+          <div class="price-row">
+            <span>Prueba de 30 días</span>
+            <span class="price-val">$0</span>
+          </div>
+          <div class="price-row">
+            <span>Abono fundador (desde mes 2)</span>
+            <span class="price-val">USD 45–50/mes</span>
+          </div>
+          <p class="note">
+            Sin permanencia ni tarjeta: si no te aporta valor al día 30, se da de baja y la línea sigue siendo 100% tuya. (Abono estándar posterior: USD 60–80/mes + setup).
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span><strong>Andrés Cejas</strong> · Córdoba, Argentina</span>
+      <span>Implementación asistida · Sin permanencia</span>
+    </footer>
+  </div>
+</body>
+</html>
