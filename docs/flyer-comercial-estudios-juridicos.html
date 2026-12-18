@@ -23,54 +23,64 @@
       box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     }
     .hero {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0c4a6e 100%);
+      background: linear-gradient(135deg, #0F2922 0%, #114034 58%, #0D6448 100%);
       color: #f8fafc;
-      padding: 34px 40px 28px;
+      padding: 26px 36px 22px;
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 20px;
+      align-items: center;
+    }
+    .hero-copy { min-width: 0; }
+    .hero-visual {
+      display: flex;
+      justify-content: center;
+      align-items: center;
     }
     .eyebrow {
       display: inline-block;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 4px 11px;
+      color: #6ee7b7;
+      background: rgba(110, 231, 183, 0.12);
+      border: 1px solid rgba(110, 231, 183, 0.35);
+      padding: 4px 10px;
       border-radius: 999px;
-      margin-bottom: 14px;
-    }
-    .hero h1 {
-      font-size: 28px;
-      line-height: 1.18;
-      font-weight: 800;
       margin-bottom: 10px;
     }
-    .hero h1 span { color: #38bdf8; }
-    .hero p { font-size: 14px; color: #cbd5e1; max-width: 620px; }
+    .hero h1 {
+      font-size: 23px;
+      line-height: 1.18;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .hero h1 span { color: #6ee7b7; }
+    .hero p { font-size: 12.8px; color: #e2efea; max-width: 460px; }
     .pills {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-top: 22px;
+      gap: 8px;
+      margin-top: 14px;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 41, 34, 0.65);
+      border: 1px solid rgba(167, 243, 208, 0.25);
       border-radius: 8px;
-      padding: 11px 13px;
+      padding: 8px 10px;
     }
-    .pill strong { display: block; font-size: 16px; color: #38bdf8; }
-    .pill span { font-size: 11.5px; color: #cbd5e1; }
+    .pill strong { display: block; font-size: 13.5px; color: #6ee7b7; }
+    .pill span { font-size: 10.5px; color: #d1fae5; }
 
-    .content { padding: 26px 40px 24px; }
+    .content { padding: 20px 36px 18px; }
     h2 {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 800;
       color: #0f172a;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      margin-bottom: 11px;
+      margin-bottom: 9px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -78,8 +88,8 @@
     h2::before {
       content: '';
       width: 4px;
-      height: 15px;
-      background: #0284c7;
+      height: 14px;
+      background: #0D6448;
       border-radius: 2px;
       display: inline-block;
     }
@@ -87,7 +97,7 @@
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
+      gap: 12px;
       margin-bottom: 22px;
     }
     .card {
@@ -157,40 +167,52 @@
       border: 1px solid #cbd5e1;
       border-radius: 9px;
       padding: 10px 14px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      font-size: 11.8px;
+      font-size: 11.5px;
     }
     .kpi-bench-head {
       grid-column: 1 / -1;
       font-weight: 800;
       color: #0f172a;
-      font-size: 12px;
+      font-size: 11.8px;
       border-bottom: 1px solid #cbd5e1;
       padding-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .kpi-bench strong { display: block; color: #0284c7; font-size: 13px; }
+    .kpi-bench strong { display: block; color: #0D6448; font-size: 12.5px; }
     .kpi-bench span { color: #475569; }
+    .bar-track {
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-fill { height: 100%; background: #0D6448; border-radius: 99px; }
 
     .cta {
-      background: #0f172a;
+      background: #0F2922;
       color: #f8fafc;
-      padding: 20px 40px;
+      padding: 16px 36px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 14px;
     }
-    .cta h3 { font-size: 16px; margin-bottom: 2px; }
-    .cta p { font-size: 12.3px; color: #cbd5e1; }
+    .cta h3 { font-size: 15.5px; margin-bottom: 2px; }
+    .cta p { font-size: 12px; color: #cbd5e1; }
     .cta-badge {
-      background: #0284c7;
+      background: #0D6448;
+      border: 1px solid rgba(110, 231, 183, 0.4);
       color: #fff;
       font-weight: 800;
       font-size: 12.5px;
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: 8px;
       white-space: nowrap;
     }
@@ -224,24 +246,60 @@
 
   <div class="page">
     <section class="hero">
-      <div class="eyebrow">Recepción Inteligente por WhatsApp · Estudios Jurídicos</div>
-      <h1>Atendé consultas en segundos y <span>agendá solo casos calificados</span></h1>
-      <p>
-        Escucha notas de voz, filtra especialidades que tu estudio no trabaja y coordina turnos reales en tu Google Calendar 24/7 mientras vos litigás.
-      </p>
-      <div class="pills">
-        <div class="pill">
-          <strong>&lt; 5 segundos</strong>
-          <span>Respuesta inmediata 24/7</span>
+      <div class="hero-copy">
+        <div class="eyebrow">Recepción Inteligente por WhatsApp · Estudios Jurídicos</div>
+        <h1>Atendé consultas en segundos y <span>agendá solo casos calificados</span></h1>
+        <p>
+          Escucha notas de voz, filtra especialidades que tu estudio no trabaja y coordina turnos reales en tu Google Calendar 24/7 mientras vos litigás.
+        </p>
+        <div class="pills">
+          <div class="pill">
+            <strong>&lt; 5 segundos</strong>
+            <span>Respuesta 24/7</span>
+          </div>
+          <div class="pill">
+            <strong>Texto y Audios</strong>
+            <span>Sin menús fríos</span>
+          </div>
+          <div class="pill">
+            <strong>Google Calendar</strong>
+            <span>Sin doble turno</span>
+          </div>
         </div>
-        <div class="pill">
-          <strong>Texto y Audios</strong>
-          <span>Sin menús fríos ("marque 1")</span>
-        </div>
-        <div class="pill">
-          <strong>Google Calendar</strong>
-          <span>Pre-reserva sin doble turno</span>
-        </div>
+      </div>
+
+      <!-- Gráfico vectorial del flujo WhatsApp -> Google Calendar -->
+      <div class="hero-visual">
+        <svg viewBox="0 0 280 218" width="100%" style="max-width: 270px; display: block;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujo de consulta por WhatsApp a pre-reserva en Google Calendar">
+          <rect x="4" y="4" width="272" height="114" rx="12" fill="#0B1915" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.2"/>
+          <circle cx="24" cy="24" r="9" fill="#10B981"/>
+          <path d="M20 24.5l2.5 2.5 4.5-5" stroke="#06281E" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="40" y="27" fill="#ECFDF5" font-size="10.5" font-weight="700" font-family="Segoe UI, sans-serif">Recepción WhatsApp 24/7</text>
+          <rect x="16" y="40" width="166" height="24" rx="7" fill="#065F46"/>
+          <polygon points="24,49 24,55 29,52" fill="#A7F3D0"/>
+          <rect x="34" y="50" width="3" height="5" rx="1.5" fill="#A7F3D0"/>
+          <rect x="40" y="47" width="3" height="11" rx="1.5" fill="#A7F3D0"/>
+          <rect x="46" y="49" width="3" height="7" rx="1.5" fill="#A7F3D0"/>
+          <rect x="52" y="46" width="3" height="13" rx="1.5" fill="#A7F3D0"/>
+          <rect x="58" y="49" width="3" height="7" rx="1.5" fill="#A7F3D0"/>
+          <text x="68" y="55" fill="#ECFDF5" font-size="9.5" font-family="Segoe UI, sans-serif">"Despido en Córdoba"</text>
+          <rect x="16" y="72" width="118" height="18" rx="5" fill="#134E4A" stroke="#34D399" stroke-opacity="0.5"/>
+          <text x="75" y="84" text-anchor="middle" fill="#6EE7B7" font-size="9.5" font-weight="700" font-family="Segoe UI, sans-serif">Lun 14/12 · 10:30 hs</text>
+          <rect x="142" y="72" width="118" height="18" rx="5" fill="#134E4A" stroke="#34D399" stroke-opacity="0.5"/>
+          <text x="201" y="84" text-anchor="middle" fill="#6EE7B7" font-size="9.5" font-weight="700" font-family="Segoe UI, sans-serif">Lun 14/12 · 11:15 hs</text>
+          <text x="16" y="106" fill="#A7F3D0" font-size="8.8" font-family="Segoe UI, sans-serif">✓ Filtro área + Ley 25.326 automático</text>
+
+          <line x1="140" y1="120" x2="140" y2="140" stroke="#6EE7B7" stroke-width="2" stroke-dasharray="3 2"/>
+          <polygon points="135,137 145,137 140,144" fill="#6EE7B7"/>
+
+          <rect x="4" y="146" width="272" height="66" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+          <rect x="4" y="146" width="8" height="66" rx="4" fill="#0D6448"/>
+          <rect x="22" y="158" width="26" height="26" rx="6" fill="#DCF2EA"/>
+          <text x="35" y="175" text-anchor="middle" fill="#0D6448" font-size="11" font-weight="800" font-family="Segoe UI, sans-serif">14</text>
+          <text x="58" y="167" fill="#0F172A" font-size="10.5" font-weight="800" font-family="Segoe UI, sans-serif">[PRE-RESERVA] Despido · M. Gómez</text>
+          <text x="58" y="182" fill="#334155" font-size="9.2" font-family="Segoe UI, sans-serif">Lunes 14/12 · 10:30 - 11:00 hs · Córdoba</text>
+          <text x="58" y="198" fill="#0D6448" font-size="9" font-weight="700" font-family="Segoe UI, sans-serif">+ Alerta enviada al WhatsApp del abogado</text>
+        </svg>
       </div>
     </section>
 
@@ -267,10 +325,24 @@
       </div>
 
       <div class="kpi-bench">
-        <div class="kpi-bench-head">Relevamiento propio sobre 5 estudios reales por WhatsApp vs. Recepción Inteligente</div>
-        <div><strong>46 min a +9 hs → &lt; 5 s</strong><span>Primera respuesta real (1 de 5 ni respondió en el día)</span></div>
-        <div><strong>1 de 5 → 100% filtro</strong><span>Leyó el motivo inicial y filtró área por texto o audio</span></div>
-        <div><strong>Manual → En el acto</strong><span>Pre-reserva directa en Google Calendar sin ida y vuelta</span></div>
+        <div class="kpi-bench-head">
+          <span>Relevamiento propio sobre 5 estudios reales por WhatsApp vs. Recepción Inteligente</span>
+        </div>
+        <div>
+          <strong>46 min a +9 hs → &lt; 5 s</strong>
+          <span>Primera respuesta útil (1 de 5 ni respondió)</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 96%;"></div></div>
+        </div>
+        <div>
+          <strong>1 de 5 → 100% filtro</strong>
+          <span>Leyó el motivo inicial por texto o audio</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
+        <div>
+          <strong>Manual → En el acto</strong>
+          <span>Pre-reserva directa en Google Calendar</span>
+          <div class="bar-track"><div class="bar-fill" style="width: 100%;"></div></div>
+        </div>
       </div>
 
       <h2>Cómo funciona en 3 pasos</h2>
