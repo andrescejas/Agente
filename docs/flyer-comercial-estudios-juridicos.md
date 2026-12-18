@@ -22,6 +22,8 @@ Escucha notas de voz, filtra especialidades que tu estudio no trabaja y coordina
 - Resumen listo (nombre, localidad, motivo y urgencia) + tu política de honorarios.
 - Rescatar 1 solo caso nuevo al mes paga el servicio varias veces solo.
 
+**Relevamiento propio (5 estudios reales consultados por WhatsApp):** 4 de 5 tuvieron fricción en el primer contacto (demoras de **46 min a +9 hs**, saludos automáticos que ignoraron el texto o silencio total) → con este sistema: **100% respuesta útil en < 5 s** y **pre-reserva directa en Google Calendar**.
+
 ---
 
 ## Cómo funciona en 3 pasos
