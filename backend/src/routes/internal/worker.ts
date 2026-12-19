@@ -117,6 +117,65 @@ export async function registerWorkerRoutes(
 
       const { conversation, pendingMessages } = lockResult;
 
+      const sendRescheduleHandoff = async (summaryMsg: string) => {
+        const firstName = getFirstName(conversation.collectedData);
+        const namePrefix = firstName ? `, ${firstName}` : '';
+        const slotLabel = conversation.bookedSlot?.label ?? 'tu cita agendada';
+        const replyText = `Entendido${namePrefix}. Avisamos al estudio para reprogramar o cancelar el horario (${slotLabel}) sin que tengas que volver a cargar tus datos. En breve se comunican con vos.`;
+
+        if (tenant.urgentAlertContact) {
+          try {
+            await deps.whatsapp.sendText(
+              phoneNumberId,
+              tenant.urgentAlertContact,
+              `[REPROGRAMACIÓN] El cliente solicita cambiar/cancelar su cita (${slotLabel}).\nMensaje: ${summaryMsg}\n${formatLeadSummary(
+                conversation.contactPhoneE164,
+                conversation.collectedData,
+                tenant.intakeFields,
+              )}`,
+            );
+          } catch (alertErr) {
+            request.log.warn({ err: alertErr }, 'No se pudo enviar alerta de reprogramación');
+          }
+        }
+
+        const sent = await deps.whatsapp.sendText(
+          phoneNumberId,
+          conversation.contactPhoneE164,
+          replyText,
+        );
+        await deps.store.commitTurnResult({
+          tenantId,
+          conversationId,
+          nextConversation: {
+            ...conversation,
+            mode: 'HUMAN',
+            fsmState: 'HANDOFF_HUMAN',
+            updatedAtIso: nowIso,
+          },
+          processedMessageIds: pendingMessages.map((m) => m.messageId),
+          outboundMessage: {
+            messageId: sent.messageId,
+            direction: 'OUT',
+            sender: 'BOT',
+            type: 'TEXT',
+            content: replyText,
+            processed: true,
+            createdAtIso: nowIso,
+          },
+          auditEvent: {
+            type: 'RESCHEDULE_HANDOFF',
+            detail: { previousSlot: slotLabel },
+            createdAtIso: nowIso,
+          },
+        });
+        return reply.code(200).send({
+          status: 'processed',
+          nextState: 'HANDOFF_HUMAN',
+          sideEffect: 'NOTIFY_LAWYER_URGENT',
+        });
+      };
+
       // Atajo determinístico para cortesías breves, botones vencidos (en cualquier estado fuera de OFFERING_SLOTS) o reprogramación
       const isClosedPostFlow =
         conversation.fsmState === 'BOOKED' ||
@@ -134,62 +193,7 @@ export async function registerWorkerRoutes(
           pendingMessages.some((m) => isRescheduleOrCancelMessage(m.content));
 
         if (wantsReschedule) {
-          const firstName = getFirstName(conversation.collectedData);
-          const namePrefix = firstName ? `, ${firstName}` : '';
-          const slotLabel = conversation.bookedSlot?.label ?? 'tu cita agendada';
-          const replyText = `Entendido${namePrefix}. Avisamos al estudio para reprogramar o cancelar el horario (${slotLabel}) sin que tengas que volver a cargar tus datos. En breve se comunican con vos.`;
-
-          if (tenant.urgentAlertContact) {
-            try {
-              await deps.whatsapp.sendText(
-                phoneNumberId,
-                tenant.urgentAlertContact,
-                `[REPROGRAMACIÓN] El cliente solicita cambiar/cancelar su cita (${slotLabel}).\nMensaje: ${pendingMessages.map((m) => m.content).join(' ')}\n${formatLeadSummary(
-                  conversation.contactPhoneE164,
-                  conversation.collectedData,
-                  tenant.intakeFields,
-                )}`,
-              );
-            } catch (alertErr) {
-              request.log.warn({ err: alertErr }, 'No se pudo enviar alerta de reprogramación');
-            }
-          }
-
-          const sent = await deps.whatsapp.sendText(
-            phoneNumberId,
-            conversation.contactPhoneE164,
-            replyText,
-          );
-          await deps.store.commitTurnResult({
-            tenantId,
-            conversationId,
-            nextConversation: {
-              ...conversation,
-              mode: 'HUMAN',
-              fsmState: 'HANDOFF_HUMAN',
-              updatedAtIso: nowIso,
-            },
-            processedMessageIds: pendingMessages.map((m) => m.messageId),
-            outboundMessage: {
-              messageId: sent.messageId,
-              direction: 'OUT',
-              sender: 'BOT',
-              type: 'TEXT',
-              content: replyText,
-              processed: true,
-              createdAtIso: nowIso,
-            },
-            auditEvent: {
-              type: 'RESCHEDULE_HANDOFF',
-              detail: { previousSlot: slotLabel },
-              createdAtIso: nowIso,
-            },
-          });
-          return reply.code(200).send({
-            status: 'processed',
-            nextState: 'HANDOFF_HUMAN',
-            sideEffect: 'NOTIFY_LAWYER_URGENT',
-          });
+          return sendRescheduleHandoff(pendingMessages.map((m) => m.content).join(' '));
         }
 
         if (onlyExpiredButtons || onlyCourtesy) {
@@ -289,10 +293,77 @@ export async function registerWorkerRoutes(
         });
       }
 
+      // Si llegó una nota de voz con la conversación cerrada (BOOKED / DISQUALIFIED / CANCELLED),
+      // decidir tras escuchar el audio si es reprogramación, despedida/cortesía o una consulta nueva
+      let effectiveConversation = conversation;
+      if (isClosedPostFlow) {
+        if (
+          conversation.fsmState === 'BOOKED' &&
+          (agentOutput.intent === 'cancel_or_exit' ||
+            agentOutput.intent === 'request_other_slots' ||
+            agentOutput.intent === 'request_human')
+        ) {
+          return sendRescheduleHandoff('(Nota de voz del cliente solicitando cancelar/reprogramar)');
+        }
+        const hasNewCaseData = Boolean(
+          agentOutput.extractedFields.practiceArea || agentOutput.extractedFields.summary,
+        );
+        if (
+          !hasNewCaseData &&
+          (agentOutput.intent === 'cancel_or_exit' || agentOutput.intent === 'other')
+        ) {
+          const firstName = getFirstName(conversation.collectedData);
+          const replyText = firstName
+            ? `¡De nada, ${firstName}! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.`
+            : '¡De nada! Si en algún momento necesitás iniciar otra consulta, escribinos por acá.';
+          const sent = await deps.whatsapp.sendText(
+            phoneNumberId,
+            conversation.contactPhoneE164,
+            replyText,
+          );
+          await deps.store.commitTurnResult({
+            tenantId,
+            conversationId,
+            nextConversation: {
+              ...conversation,
+              mode: 'CLOSED',
+              updatedAtIso: nowIso,
+            },
+            processedMessageIds: pendingMessages.map((m) => m.messageId),
+            outboundMessage: {
+              messageId: sent.messageId,
+              direction: 'OUT',
+              sender: 'BOT',
+              type: 'TEXT',
+              content: replyText,
+              processed: true,
+              createdAtIso: nowIso,
+            },
+            auditEvent: {
+              type: 'COURTESY_AFTER_CLOSE',
+              detail: { state: conversation.fsmState, via: 'AUDIO' },
+              createdAtIso: nowIso,
+            },
+          });
+          return reply.code(200).send({ status: 'processed', nextState: conversation.fsmState });
+        }
+
+        const preservedName = conversation.collectedData.fullName;
+        effectiveConversation = {
+          ...conversation,
+          mode: 'BOT',
+          fsmState: 'INTAKE',
+          collectedData: preservedName ? { fullName: preservedName } : {},
+          offeredSlots: [],
+          disqualificationReason: null,
+          bookedSlot: null,
+        };
+      }
+
       let availableSlots: OfferedSlot[] = [];
-      if (willNeedSlotsForTurn({ tenant, conversation, agentOutput })) {
-        if (conversation.fsmState === 'OFFERING_SLOTS' && agentOutput.intent === 'request_other_slots') {
-          const lastOffered = conversation.offeredSlots[conversation.offeredSlots.length - 1];
+      if (willNeedSlotsForTurn({ tenant, conversation: effectiveConversation, agentOutput })) {
+        if (effectiveConversation.fsmState === 'OFFERING_SLOTS' && agentOutput.intent === 'request_other_slots') {
+          const lastOffered = effectiveConversation.offeredSlots[effectiveConversation.offeredSlots.length - 1];
           const searchStart = lastOffered
             ? new Date(new Date(lastOffered.endIso).getTime() + 60_000)
             : nowDate;
@@ -308,7 +379,7 @@ export async function registerWorkerRoutes(
 
       let turnResult = processConversationTurn({
         tenant,
-        conversation,
+        conversation: effectiveConversation,
         agentOutput,
         availableSlots,
         nowIso,

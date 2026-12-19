@@ -65,6 +65,7 @@ export class InMemoryAgentStore implements AgentStore {
     const conversation: Conversation = existingConv
       ? existingConv.mode === 'CLOSED'
         ? input.message.type === 'INTERACTIVE' ||
+          input.message.type === 'AUDIO' ||
           isShortCourtesyMessage(input.message.content) ||
           (existingConv.fsmState === 'BOOKED' && isRescheduleOrCancelMessage(input.message.content))
           ? {

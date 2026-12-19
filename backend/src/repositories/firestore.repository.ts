@@ -86,6 +86,7 @@ export class FirestoreAgentStore implements AgentStore {
         if (current.mode === 'CLOSED') {
           if (
             input.message.type === 'INTERACTIVE' ||
+            input.message.type === 'AUDIO' ||
             isShortCourtesyMessage(input.message.content) ||
             (current.fsmState === 'BOOKED' && isRescheduleOrCancelMessage(input.message.content))
           ) {
