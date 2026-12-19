@@ -23,6 +23,7 @@ const STATE_META: Record<string, { label: string; tone: PillTone }> = {
   OFFERING_SLOTS: { label: 'Ofreciendo horarios', tone: 'accent' },
   BOOKED: { label: 'Cita agendada', tone: 'success' },
   HANDOFF_HUMAN: { label: 'Requiere atención', tone: 'warning' },
+  CANCELLED: { label: 'Cancelada', tone: 'neutral' },
   DISQUALIFIED: { label: 'Descartada', tone: 'neutral' },
 };
 
@@ -287,6 +288,7 @@ export function LeadsPage() {
             <option value="INTAKE">En recepción</option>
             <option value="OFFERING_SLOTS">Ofreciendo horarios</option>
             <option value="BOOKED">Cita agendada</option>
+            <option value="CANCELLED">Cancelada</option>
             <option value="DISQUALIFIED">Descartada</option>
           </Select>
         </div>

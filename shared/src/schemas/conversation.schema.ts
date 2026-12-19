@@ -6,6 +6,7 @@ export const FsmStateSchema = z.enum([
   'OFFERING_SLOTS',
   'BOOKED',
   'DISQUALIFIED',
+  'CANCELLED',
   'HANDOFF_HUMAN',
 ]);
 

@@ -52,7 +52,7 @@ export function isShortCourtesyMessage(text: string): boolean {
 }
 
 const RESCHEDULE_RE =
-  /(reprogramar|cancelar|anular|cambiar\s+(el\s+|la\s+|de\s+)?(horario|turno|cita|fecha|reuni[oó]n|d[ií]a)|mover\s+(el\s+|la\s+)?(horario|turno|cita|reuni[oó]n)|no\s+(puedo|voy\s+a\s+poder)|otro\s+(horario|d[ií]a)|otra\s+(fecha|hora))/i;
+  /(reprogramar|cancelar|anular|cambiar\s+(el\s+|la\s+|de\s+)?(horario|turno|cita|fecha|reuni[oó]n|d[ií]a)|mover\s+(el\s+|la\s+)?(horario|turno|cita|reuni[oó]n)|no\s+(puedo|voy\s+a\s+poder)|otro\s+(horario|d[ií]a)|otra\s+(fecha|hora)|me\s+equivoqu[eé]|eleg[ií]\s+mal|horario\s+equivocado|no\s+era\s+ese)/i;
 
 /**
  * Detecta si un cliente que ya agendó (BOOKED) pide cambiar o cancelar el turno.
@@ -387,7 +387,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       nextConversation: {
         ...conversation,
         mode: 'CLOSED',
-        fsmState: 'INTAKE',
+        fsmState: 'CANCELLED',
         collectedData: preservedName ? { fullName: preservedName } : {},
         offeredSlots: [],
         updatedAtIso: nowIso,

@@ -741,4 +741,141 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(res3.json().nextState).toBe('OFFERING_SLOTS');
     expect(ctx3.getAvailableSlots).toHaveBeenCalledTimes(1);
   });
+
+  it('deriva a HANDOFF_HUMAN si tras BOOKED el cliente dice "Perdón me equivoqué"', async () => {
+    const { app, store, whatsapp, analyzeTurn } = setup({
+      extractedFields: {},
+      intent: 'off_topic',
+      selectedSlotId: null,
+      replyText: 'no debería usarse',
+    });
+
+    const nowIso = '2026-12-19T08:41:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990001',
+      contactPhoneE164: '+5491199990001',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.err1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta inicial',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const bookedConv = store.conversations.get('estudio_lopez::wa_5491199990001')!;
+    store.conversations.set('estudio_lopez::wa_5491199990001', {
+      ...bookedConv,
+      mode: 'CLOSED',
+      fsmState: 'BOOKED',
+      collectedData: { fullName: 'Andrés Cejas', practiceArea: 'laboral' },
+      bookedSlot: sampleSlots[0]!,
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990001',
+      contactPhoneE164: '+5491199990001',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.err2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Perdón me equivoqué',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491199990001',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().nextState).toBe('HANDOFF_HUMAN');
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+    expect(whatsapp.sent[0]?.body).toContain('reprogramar o cancelar');
+  });
+
+  it('responde cordialmente a "Gracias" tras CANCELLED sin llamar al LLM', async () => {
+    const { app, store, whatsapp, analyzeTurn } = setup({
+      extractedFields: {},
+      intent: 'off_topic',
+      selectedSlotId: null,
+      replyText: 'no debería usarse',
+    });
+
+    const nowIso = '2026-12-19T08:42:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990002',
+      contactPhoneE164: '+5491199990002',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.can1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Necesito cancelar',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const conv = store.conversations.get('estudio_lopez::wa_5491199990002')!;
+    store.conversations.set('estudio_lopez::wa_5491199990002', {
+      ...conv,
+      mode: 'CLOSED',
+      fsmState: 'CANCELLED',
+      collectedData: { fullName: 'Andrés Cejas' },
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990002',
+      contactPhoneE164: '+5491199990002',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.can2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Gracias',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491199990002',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+    expect(whatsapp.sent[0]?.body).toContain('De nada, Andrés');
+    expect(store.conversations.get('estudio_lopez::wa_5491199990002')?.fsmState).toBe('CANCELLED');
+  });
 });

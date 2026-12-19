@@ -118,7 +118,9 @@ export async function registerWorkerRoutes(
 
       // Atajo determinístico para cortesías breves, botones vencidos (en cualquier estado fuera de OFFERING_SLOTS) o reprogramación
       const isClosedPostFlow =
-        conversation.fsmState === 'BOOKED' || conversation.fsmState === 'DISQUALIFIED';
+        conversation.fsmState === 'BOOKED' ||
+        conversation.fsmState === 'DISQUALIFIED' ||
+        conversation.fsmState === 'CANCELLED';
       const onlyExpiredButtons =
         conversation.fsmState !== 'OFFERING_SLOTS' &&
         pendingMessages.every((m) => m.type === 'INTERACTIVE');

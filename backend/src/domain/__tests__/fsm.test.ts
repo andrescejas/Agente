@@ -425,4 +425,22 @@ describe('processConversationTurn (FSM)', () => {
 
     expect(second.outbound.text).not.toContain('Av. Colón 500');
   });
+
+  it('cierra en estado CANCELLED cuando el usuario cancela', () => {
+    const res = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ collectedData: { fullName: 'Andrés Cejas' } }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'cancel_or_exit',
+        selectedSlotId: null,
+        replyText: 'ok',
+      },
+      nowIso: NOW,
+    });
+
+    expect(res.nextConversation.mode).toBe('CLOSED');
+    expect(res.nextConversation.fsmState).toBe('CANCELLED');
+    expect(res.outbound.text).toContain('Dejamos cancelada la gestión');
+  });
 });
