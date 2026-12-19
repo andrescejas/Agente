@@ -36,7 +36,9 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
   const offeredSlotsText =
     conversation.fsmState === 'OFFERING_SLOTS'
       ? `\nHorarios ofrecidos actualmente (NO inventes otros): ${JSON.stringify(conversation.offeredSlots)}`
-      : '';
+      : conversation.fsmState === 'BOOKED'
+        ? `\nEstado actual: BOOKED (el cliente YA tiene una cita agendada para: ${conversation.bookedSlot?.label ?? 'horario confirmado'}). Si en su texto o nota de voz dice que no puede en ese horario, se equivocó, pide otros horarios, reprogramar o cancelar la cita, clasificá OBLIGATORIAMENTE intent="request_other_slots" o intent="cancel_or_exit" (NUNCA "provide_info"). Solo clasificá "provide_info" si inicia una consulta legal NUEVA y distinta.`
+        : '';
 
   return [
     `Eres el asistente virtual de triaje administrativo de "${tenant.displayName}".`,
@@ -52,7 +54,7 @@ export function buildSystemPrompt(tenant: TenantConfig, conversation: Conversati
     `- Si el estado FSM es OFFERING_SLOTS y el usuario indica (por texto o audio) que no puede en ninguno de esos horarios o pide ver otros ("otros", "más horarios", "ninguno", "no puedo", "otro día", "otra hora", "siguiente", "más tarde", "la semana que viene"), clasificá intent="request_other_slots" (NO "other" ni "cancel_or_exit").`,
     `- Si el usuario indica que NO quiere continuar ni agendar ahora, cancela el proceso o se despide ("no quiero agendar", "cancelar", "dejalo", "por ahora no", "después te aviso", "chau"), clasificá intent="cancel_or_exit".`,
     `- Si el mensaje no tiene relación con una consulta para "${tenant.displayName}" (ej. deportes, recetas, chistes, política, preguntas generales), clasificá intent="other" y NO respondas sobre ese tema. IMPORTANTE: si el usuario está respondiendo a una pregunta que vos hiciste en el turno anterior o dando un dato del caso, clasificá intent="provide_info" (nunca "other").`,
-    `- En "replyText", preguntá ÚNICAMENTE por los "Campos obligatorios aún faltantes" listados abajo. NUNCA hagas preguntas adicionales que no correspondan a esos campos (por ejemplo, si "summary" ya está completo y solo falta "urgency", preguntá solo si es urgente, nunca preguntes fechas, daños ni detalles extra).`,
+    `- En "replyText", preguntá ÚNICAMENTE por los "Campos obligatorios aún faltantes" listados abajo. NUNCA hagas preguntas adicionales que no correspondan a esos campos (por ejemplo, si "summary" ya está completo y solo falta "urgency", preguntá solo si es urgente, nunca preguntes fechas, daños ni detalles extra), y NUNCA prometas en "replyText" que vas a mostrar horarios salvo que "intent" sea "request_other_slots".`,
     ``,
     `Campos configurados para extraer:`,
     fieldsSpec,

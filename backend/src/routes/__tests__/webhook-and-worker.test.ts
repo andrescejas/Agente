@@ -1093,4 +1093,72 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(res.json().nextState).toBe('CANCELLED');
     expect(whatsapp.sent[0]?.body).toContain('De nada, Andrés');
   });
+
+  it('deriva a HANDOFF_HUMAN si en BOOKED un audio pide más horarios aunque el LLM devuelva provide_info prometiendo horarios', async () => {
+    const { app, store, whatsapp } = setup({
+      extractedFields: {},
+      intent: 'provide_info',
+      selectedSlotId: null,
+      replyText: 'Entendido, Carlos. Enseguida le muestro otros horarios disponibles para que podamos coordinar la consulta.',
+    });
+
+    const nowIso = '2026-12-19T17:44:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990006',
+      contactPhoneE164: '+5491199990006',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.aud5',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta laboral',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const conv = store.conversations.get('estudio_lopez::wa_5491199990006')!;
+    store.conversations.set('estudio_lopez::wa_5491199990006', {
+      ...conv,
+      mode: 'CLOSED',
+      fsmState: 'BOOKED',
+      collectedData: { fullName: 'Carlos Carranza', practiceArea: 'laboral' },
+      bookedSlot: sampleSlots[0]!,
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990006',
+      contactPhoneE164: '+5491199990006',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.aud6',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'AUDIO',
+        content: '[AUDIO:media_resched_1]',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491199990006',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().nextState).toBe('HANDOFF_HUMAN');
+    expect(whatsapp.sent[0]?.body).toContain('reprogramar o cancelar');
+  });
 });

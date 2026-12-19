@@ -297,17 +297,25 @@ export async function registerWorkerRoutes(
       // decidir tras escuchar el audio si es reprogramación, despedida/cortesía o una consulta nueva
       let effectiveConversation = conversation;
       if (isClosedPostFlow) {
+        const hasNewCaseData = Boolean(
+          agentOutput.extractedFields.practiceArea || agentOutput.extractedFields.summary,
+        );
+        const mentionsRescheduleInReply =
+          !hasNewCaseData &&
+          (isRescheduleOrCancelMessage(agentOutput.replyText) ||
+            /(otros\s+horarios|horarios\s+disponibles|reprogramar|cambiar\s+el\s+horario)/i.test(
+              agentOutput.replyText,
+            ));
+
         if (
           conversation.fsmState === 'BOOKED' &&
           (agentOutput.intent === 'cancel_or_exit' ||
             agentOutput.intent === 'request_other_slots' ||
-            agentOutput.intent === 'request_human')
+            agentOutput.intent === 'request_human' ||
+            mentionsRescheduleInReply)
         ) {
           return sendRescheduleHandoff('(Nota de voz del cliente solicitando cancelar/reprogramar)');
         }
-        const hasNewCaseData = Boolean(
-          agentOutput.extractedFields.practiceArea || agentOutput.extractedFields.summary,
-        );
         if (
           !hasNewCaseData &&
           (agentOutput.intent === 'cancel_or_exit' || agentOutput.intent === 'other')
