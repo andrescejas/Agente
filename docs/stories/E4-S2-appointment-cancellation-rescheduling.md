@@ -28,6 +28,7 @@ Permitir cancelación y reprogramación automática **solo sobre turnos futuros 
    - `updateAppointmentStatus(tenantId, appointmentId, 'CANCELLED')` y limpieza de `bookedSlot` en la conversación.
 2. **Calendar Gateway (`calendar.gateway.ts`):**
    - Agregar `deleteEvent(credentials, calendarId, googleEventId)` usando el scope `calendar.events` ya existente.
+   - Agregar `patchEvent` para marcar eventos con `[REPROGRAMAR]` en Google Calendar cuando un pedido de cambio/cancelación derive a `HANDOFF_HUMAN` (ventana mínima o múltiples turnos).
    - Tratar respuestas `404` / `410` de Google Calendar como éxito idempotente (evento ya eliminado manualmente). Ante errores transitorios de red, no marcar el turno como liberado sin reintento/alerta.
 3. **FSM y Worker (`fsm.ts`, `worker.ts`, `conversation.schema.ts`):**
    - Nuevo estado para selección/confirmación de cancelación (ej. `MANAGING_BOOKING`), independiente de que la conversación previa estuviera en `CLOSED` o `BOOKED`.
