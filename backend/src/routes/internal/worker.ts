@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   getFirstName,
+  isRequestOtherSlotsMessage,
   isRescheduleOrCancelMessage,
   isShortCourtesyMessage,
   processConversationTurn,
@@ -236,7 +237,7 @@ export async function registerWorkerRoutes(
         }
       }
 
-      // Atajo determinístico para clics en botones de horarios (0 llamadas al LLM)
+      // Atajo determinístico para clics en botones de horarios o pedido breve de otros horarios (0 llamadas al LLM)
       let agentOutput: AgentTurnOutput | null = null;
       if (conversation.fsmState === 'OFFERING_SLOTS') {
         for (const m of pendingMessages) {
@@ -250,6 +251,18 @@ export async function registerWorkerRoutes(
             };
             break;
           }
+        }
+        if (
+          !agentOutput &&
+          pendingMessages.length > 0 &&
+          pendingMessages.every((m) => m.type === 'TEXT' && isRequestOtherSlotsMessage(m.content))
+        ) {
+          agentOutput = {
+            extractedFields: {},
+            intent: 'request_other_slots',
+            selectedSlotId: null,
+            replyText: '',
+          };
         }
       }
 

@@ -878,4 +878,83 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(whatsapp.sent[0]?.body).toContain('De nada, Andrés');
     expect(store.conversations.get('estudio_lopez::wa_5491199990002')?.fsmState).toBe('CANCELLED');
   });
+
+  it('ofrece nuevos horarios sin llamar al LLM si en OFFERING_SLOTS el cliente escribe "Otros"', async () => {
+    const { app, store, whatsapp, analyzeTurn, getAvailableSlots } = setup({
+      extractedFields: {},
+      intent: 'other',
+      selectedSlotId: null,
+      replyText: 'no debería usarse',
+    });
+
+    const nextSlots: OfferedSlot[] = [
+      {
+        slotId: 'slot_4',
+        label: 'Mar 15/12 - 10:00',
+        startIso: '2026-12-15T10:00:00-03:00',
+        endIso: '2026-12-15T10:30:00-03:00',
+      },
+    ];
+    getAvailableSlots.mockResolvedValueOnce(nextSlots);
+
+    const nowIso = '2026-12-19T17:15:00-03:00';
+    await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990003',
+      contactPhoneE164: '+5491199990003',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.oth1',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Consulta laboral',
+        processed: true,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const conv = store.conversations.get('estudio_lopez::wa_5491199990003')!;
+    store.conversations.set('estudio_lopez::wa_5491199990003', {
+      ...conv,
+      mode: 'BOT',
+      fsmState: 'OFFERING_SLOTS',
+      offeredSlots: sampleSlots,
+      collectedData: { fullName: 'Andrés Cejas', practiceArea: 'laboral' },
+    });
+
+    const saved = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990003',
+      contactPhoneE164: '+5491199990003',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.oth2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Otros',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491199990003',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: saved.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(analyzeTurn).toHaveBeenCalledTimes(0);
+    expect(whatsapp.sent[0]?.body).toContain('otros horarios disponibles');
+    expect(store.conversations.get('estudio_lopez::wa_5491199990003')?.offeredSlots).toEqual(nextSlots);
+  });
 });

@@ -61,6 +61,16 @@ export function isRescheduleOrCancelMessage(text: string): boolean {
   return RESCHEDULE_RE.test(text.trim());
 }
 
+const OTHER_SLOTS_RE =
+  /^(\s*(otros?|m[aá]s(\s+horarios?)?|ningun[oa]?|siguiente|ver\s+m[aá]s|no\s+puedo|otro\s+d[ií]a|otra\s+(fecha|hora|opci[oó]n)|otros\s+horarios?)\s*[.!?]*)$/i;
+
+/**
+ * Detecta pedidos breves de otros horarios cuando el flujo ya está en OFFERING_SLOTS.
+ */
+export function isRequestOtherSlotsMessage(text: string): boolean {
+  return OTHER_SLOTS_RE.test(text.trim());
+}
+
 /**
  * Extrae el primer nombre del usuario (si existe) para personalizar respuestas fijas.
  */
