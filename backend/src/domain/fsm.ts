@@ -334,7 +334,7 @@ function appendPrivacyIfNeeded(
   };
 }
 
-function prependWelcomeIntroIfNeeded(
+function appendWelcomeIntroIfNeeded(
   text: string,
   tenant: TenantConfig,
   privacyNoticeSent: boolean,
@@ -343,7 +343,7 @@ function prependWelcomeIntroIfNeeded(
   if (privacyNoticeSent || !intro) {
     return text;
   }
-  return `${intro}\n\n${text}`;
+  return `${text}\n\n${intro}`;
 }
 
 /**
@@ -591,7 +591,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       reply = `${tenant.pricingPolicyMessage}\n\n${reply}`;
     }
 
-    reply = prependWelcomeIntroIfNeeded(reply, tenant, conversation.privacyNoticeSent);
+    reply = appendWelcomeIntroIfNeeded(reply, tenant, conversation.privacyNoticeSent);
     const withPrivacy = appendPrivacyIfNeeded(reply, tenant, conversation.privacyNoticeSent);
 
     return {
@@ -634,11 +634,11 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
 
   const firstName = getFirstName(mergedData);
   const thanksPrefix = firstName ? `Gracias por la información, ${firstName}.` : 'Gracias por la información.';
-  const slotBody = prependWelcomeIntroIfNeeded(
-    `${pricingPrefix}${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
-    tenant,
-    conversation.privacyNoticeSent,
-  );
+  const introBlock =
+    !conversation.privacyNoticeSent && tenant.welcomeIntro?.trim()
+      ? `\n\n${tenant.welcomeIntro.trim()}`
+      : '';
+  const slotBody = `${pricingPrefix}${thanksPrefix}${introBlock}\n\nTu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`;
 
   return {
     nextConversation: {

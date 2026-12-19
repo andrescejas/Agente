@@ -406,6 +406,9 @@ describe('processConversationTurn (FSM)', () => {
 
     expect(first.outbound.text).toContain('Av. Colón 500');
     expect(first.outbound.text).toContain('$80.000');
+    expect(first.outbound.text.indexOf('¡Hola Martín!')).toBeLessThan(
+      first.outbound.text.indexOf('Av. Colón 500'),
+    );
     expect(first.nextConversation.privacyNoticeSent).toBe(true);
 
     const second = processConversationTurn({
