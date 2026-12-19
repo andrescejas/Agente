@@ -44,6 +44,7 @@ export function SettingsPage() {
   const [displayName, setDisplayName] = useState('');
   const [tone, setTone] = useState('');
   const [pricingPolicyMessage, setPricingPolicyMessage] = useState('');
+  const [welcomeIntro, setWelcomeIntro] = useState('');
   const [bookingMode, setBookingMode] = useState<'direct' | 'pre_booking'>('pre_booking');
   const [urgentAlertContact, setUrgentAlertContact] = useState('');
   const [acceptedAreas, setAcceptedAreas] = useState<string[]>([]);
@@ -61,6 +62,7 @@ export function SettingsPage() {
     setDisplayName(t.displayName);
     setTone(t.tone);
     setPricingPolicyMessage(t.pricingPolicyMessage ?? '');
+    setWelcomeIntro(t.welcomeIntro ?? '');
     setBookingMode(t.bookingMode);
     setUrgentAlertContact(t.urgentAlertContact ?? '');
     setStartHour(t.businessHours.startHour);
@@ -123,6 +125,7 @@ export function SettingsPage() {
       displayName: displayName.trim(),
       tone: tone.trim(),
       pricingPolicyMessage: pricingPolicyMessage.trim() || undefined,
+      welcomeIntro: welcomeIntro.trim(),
       bookingMode,
       urgentAlertContact: urgentAlertContact.trim() || undefined,
       acceptedAreas,
@@ -263,6 +266,26 @@ export function SettingsPage() {
               onChange={(e) => setTone(e.target.value)}
               required
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="cfg-intro"
+              className="block text-sm font-semibold text-[var(--c-ink-2)] mb-1.5"
+            >
+              Presentación inicial en el primer mensaje (opcional)
+            </label>
+            <Textarea
+              id="cfg-intro"
+              value={welcomeIntro}
+              onChange={(e) => setWelcomeIntro(e.target.value)}
+              rows={2}
+              maxLength={400}
+              placeholder="Ej.: Atendemos presencial en Av. Colón 500 (Córdoba) y virtual por videollamada. Dejalo vacío si preferís no mostrar dirección o valor al inicio."
+            />
+            <p className="mt-1 text-xs text-[var(--c-ink-3)]">
+              Si lo completás, se envía una sola vez al comenzar la charla (ideal para dirección, modalidad presencial/virtual o valor fijo de consulta).
+            </p>
           </div>
 
           <div>

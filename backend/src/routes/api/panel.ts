@@ -13,6 +13,7 @@ const PatchTenantBodySchema = z.object({
   displayName: z.string().min(1).max(120).optional(),
   tone: z.string().min(1).max(300).optional(),
   pricingPolicyMessage: z.string().min(1).max(400).optional(),
+  welcomeIntro: z.string().max(400).optional(),
   bookingMode: BookingModeSchema.optional(),
   handoffDelaySec: z.number().int().min(0).max(1800).optional(),
   urgentAlertContact: z.string().min(6).max(30).optional(),

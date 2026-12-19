@@ -62,6 +62,8 @@ export const TenantConfigSchema = z.object({
     .default(
       'Respecto a los costos, los honorarios y condiciones de la consulta se informan directamente en la reunión con el profesional.',
     ),
+  /** Presentación inicial opcional en el primer mensaje (dirección, modalidad presencial/virtual, valor de consulta) */
+  welcomeIntro: z.string().max(400).optional(),
   disqualifiedMessage: z.string().min(1),
   urgentHandoffMessage: z.string().min(1),
   intakeFields: z.array(IntakeFieldSchema).min(1),

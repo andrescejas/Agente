@@ -384,4 +384,42 @@ describe('processConversationTurn (FSM)', () => {
     expect(r3.nextConversation.collectedData).toEqual({ fullName: 'Andrés Cejas' });
     expect(r3.outbound.text).toContain('cerrada esta gestión');
   });
+
+  it('antepone welcomeIntro solo en el primer turno cuando está configurado', () => {
+    const tenantWithIntro = {
+      ...tenant,
+      welcomeIntro:
+        'Atendemos presencial en Av. Colón 500 (Córdoba) y virtual. Valor consulta: $80.000.',
+    };
+
+    const first = processConversationTurn({
+      tenant: tenantWithIntro,
+      conversation: baseConversation({ privacyNoticeSent: false }),
+      agentOutput: {
+        extractedFields: { fullName: 'Martín' },
+        intent: 'greeting',
+        selectedSlotId: null,
+        replyText: '¡Hola Martín! ¿En qué área legal podemos ayudarte?',
+      },
+      nowIso: NOW,
+    });
+
+    expect(first.outbound.text).toContain('Av. Colón 500');
+    expect(first.outbound.text).toContain('$80.000');
+    expect(first.nextConversation.privacyNoticeSent).toBe(true);
+
+    const second = processConversationTurn({
+      tenant: tenantWithIntro,
+      conversation: first.nextConversation,
+      agentOutput: {
+        extractedFields: { practiceArea: 'laboral' },
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: '¿En qué localidad estás?',
+      },
+      nowIso: NOW,
+    });
+
+    expect(second.outbound.text).not.toContain('Av. Colón 500');
+  });
 });

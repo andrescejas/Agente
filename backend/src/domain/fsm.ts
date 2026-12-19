@@ -334,6 +334,18 @@ function appendPrivacyIfNeeded(
   };
 }
 
+function prependWelcomeIntroIfNeeded(
+  text: string,
+  tenant: TenantConfig,
+  privacyNoticeSent: boolean,
+): string {
+  const intro = tenant.welcomeIntro?.trim();
+  if (privacyNoticeSent || !intro) {
+    return text;
+  }
+  return `${intro}\n\n${text}`;
+}
+
 /**
  * Motor determinístico de transiciones (FSM).
  * El LLM nunca decide transiciones críticas ni inventa horarios.
@@ -579,6 +591,7 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       reply = `${tenant.pricingPolicyMessage}\n\n${reply}`;
     }
 
+    reply = prependWelcomeIntroIfNeeded(reply, tenant, conversation.privacyNoticeSent);
     const withPrivacy = appendPrivacyIfNeeded(reply, tenant, conversation.privacyNoticeSent);
 
     return {
@@ -621,6 +634,11 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
 
   const firstName = getFirstName(mergedData);
   const thanksPrefix = firstName ? `Gracias por la información, ${firstName}.` : 'Gracias por la información.';
+  const slotBody = prependWelcomeIntroIfNeeded(
+    `${pricingPrefix}${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
+    tenant,
+    conversation.privacyNoticeSent,
+  );
 
   return {
     nextConversation: {
@@ -628,10 +646,11 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       fsmState: 'OFFERING_SLOTS',
       collectedData: mergedData,
       offeredSlots: slots,
+      privacyNoticeSent: true,
       updatedAtIso: nowIso,
     },
     outbound: {
-      text: `${pricingPrefix}${thanksPrefix} Tu consulta califica para coordinar una reunión. Elegí uno de los próximos horarios disponibles:`,
+      text: slotBody,
       buttons: slots.map((s) => ({ id: s.slotId, title: s.label })),
     },
     sideEffect: { type: 'NONE' },

@@ -30,6 +30,7 @@ export interface PatchTenantPayload {
   displayName?: string;
   tone?: string;
   pricingPolicyMessage?: string;
+  welcomeIntro?: string;
   bookingMode?: 'direct' | 'pre_booking';
   handoffDelaySec?: number;
   urgentAlertContact?: string;
