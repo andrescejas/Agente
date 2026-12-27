@@ -3,6 +3,7 @@ import { createLegalArTenantConfig, type AgentTurnOutput, type OfferedSlot } fro
 import { describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../../config/env.js';
 import type { AiGateway } from '../../gateways/ai.gateway.js';
+import { InMemoryCalendarGateway } from '../../gateways/calendar.gateway.js';
 import { InMemoryTasksGateway } from '../../gateways/tasks.gateway.js';
 import { InMemoryWhatsAppGateway } from '../../gateways/whatsapp.gateway.js';
 import { InMemoryAgentStore } from '../../repositories/memory.repository.js';
@@ -1160,5 +1161,80 @@ describe('WhatsApp Webhook + OIDC Worker (Integración)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().nextState).toBe('HANDOFF_HUMAN');
     expect(whatsapp.sent[0]?.body).toContain('reprogramar o cancelar');
+  });
+
+  it('deriva a HANDOFF_HUMAN sin devolver 500 si Google Calendar falla con invalid_grant al consultar horarios', async () => {
+    const nowIso = '2026-12-27T09:19:00-03:00';
+    const env = loadEnv({
+      NODE_ENV: 'test',
+      SERVICE_ROLE: 'all',
+      WHATSAPP_APP_SECRET: APP_SECRET,
+      WHATSAPP_VERIFY_TOKEN: VERIFY_TOKEN,
+    });
+    const store = new InMemoryAgentStore();
+    const tenant = createLegalArTenantConfig({
+      tenantId: 'estudio_lopez',
+      displayName: 'Estudio López',
+      acceptedAreas: ['laboral', 'familia'],
+    });
+    store.seedTenant(tenant, PHONE_NUMBER_ID);
+    await store.saveCalendarCredentials('estudio_lopez', {
+      refreshToken: 'expired_token',
+      calendarId: 'primary',
+    });
+
+    const tasks = new InMemoryTasksGateway();
+    const whatsapp = new InMemoryWhatsAppGateway();
+    const calendar = new InMemoryCalendarGateway();
+    vi.spyOn(calendar, 'getBusyIntervals').mockRejectedValueOnce(new Error('invalid_grant'));
+
+    const ai: AiGateway = {
+      analyzeTurn: vi.fn(async () => ({
+        extractedFields: {
+          fullName: 'Romina',
+          practiceArea: 'familia',
+          urgency: 'normal',
+          summary: 'Divorcio',
+          jurisdiction: 'Córdoba',
+        },
+        intent: 'provide_info' as const,
+        selectedSlotId: null,
+        replyText: 'ok',
+      })),
+    };
+
+    const realCalApp = buildServer({ env, store, tasks, ai, whatsapp, calendar });
+
+    const savedReal = await store.saveInboundMessageIdempotent({
+      tenantId: 'estudio_lopez',
+      conversationId: 'wa_5491199990008',
+      contactPhoneE164: '+5491199990008',
+      initialMode: 'BOT',
+      message: {
+        messageId: 'wamid.calerr2',
+        direction: 'IN',
+        sender: 'LEAD',
+        type: 'TEXT',
+        content: 'Soy Romina de Córdoba, divorcio, normal',
+        processed: false,
+        createdAtIso: nowIso,
+      },
+      nowIso,
+    });
+
+    const res = await realCalApp.inject({
+      method: 'POST',
+      url: '/internal/tasks/process-turn',
+      payload: {
+        tenantId: 'estudio_lopez',
+        conversationId: 'wa_5491199990008',
+        phoneNumberId: PHONE_NUMBER_ID,
+        expectedDebounceVersion: savedReal.conversation.debounceVersion,
+      },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().nextState).toBe('HANDOFF_HUMAN');
+    expect(whatsapp.sent[0]?.body).toContain('derivamos tu ficha al estudio');
   });
 });

@@ -69,14 +69,19 @@ async function resolveSlotsForTenant(
   }
   const timeMinIso = now.toISOString();
   const timeMaxIso = new Date(now.getTime() + searchDays * 24 * 60 * 60 * 1000).toISOString();
-  const busyIntervals = await deps.calendar.getBusyIntervals(creds, timeMinIso, timeMaxIso);
-  return computeAvailableSlots({
-    now,
-    businessHours: tenant.businessHours,
-    busyIntervals,
-    maxSlots: 3,
-    searchDays,
-  });
+  try {
+    const busyIntervals = await deps.calendar.getBusyIntervals(creds, timeMinIso, timeMaxIso);
+    return computeAvailableSlots({
+      now,
+      businessHours: tenant.businessHours,
+      busyIntervals,
+      maxSlots: 3,
+      searchDays,
+    });
+  } catch (err) {
+    console.warn({ tenantId: tenant.tenantId, err }, 'Error consultando Google Calendar; derivando a humano');
+    return [];
+  }
 }
 
 export async function registerWorkerRoutes(
@@ -399,33 +404,58 @@ export async function registerWorkerRoutes(
         const creds = deps.calendar ? await deps.store.getCalendarCredentials(tenantId) : null;
         let googleEventId: string | null = null;
         let slotCollision = false;
+        let calendarFailed = false;
 
         if (deps.calendar && creds) {
-          // Revalidación anti-colisión justo antes de insertar en Google Calendar
-          const busyNow = await deps.calendar.getBusyIntervals(creds, slot.startIso, slot.endIso);
-          if (busyNow.length > 0) {
-            slotCollision = true;
-          } else {
-            const prefix = bookingMode === 'pre_booking' ? '[PRE-RESERVA] ' : '';
-            const leadName = String(turnResult.nextConversation.collectedData.fullName ?? 'Lead');
-            const summary = `${prefix}Consulta ${tenant.displayName} - ${leadName}`;
-            const description = formatLeadSummary(
-              conversation.contactPhoneE164,
-              turnResult.nextConversation.collectedData,
-              tenant.intakeFields,
-            );
-            const created = await deps.calendar.createEvent(creds, {
-              summary,
-              description,
-              startIso: slot.startIso,
-              endIso: slot.endIso,
-              timezone: tenant.businessHours.timezone,
-            });
-            googleEventId = created.googleEventId;
+          try {
+            // Revalidación anti-colisión justo antes de insertar en Google Calendar
+            const busyNow = await deps.calendar.getBusyIntervals(creds, slot.startIso, slot.endIso);
+            if (busyNow.length > 0) {
+              slotCollision = true;
+            } else {
+              const prefix = bookingMode === 'pre_booking' ? '[PRE-RESERVA] ' : '';
+              const leadName = String(turnResult.nextConversation.collectedData.fullName ?? 'Lead');
+              const summary = `${prefix}Consulta ${tenant.displayName} - ${leadName}`;
+              const description = formatLeadSummary(
+                conversation.contactPhoneE164,
+                turnResult.nextConversation.collectedData,
+                tenant.intakeFields,
+              );
+              const created = await deps.calendar.createEvent(creds, {
+                summary,
+                description,
+                startIso: slot.startIso,
+                endIso: slot.endIso,
+                timezone: tenant.businessHours.timezone,
+              });
+              googleEventId = created.googleEventId;
+            }
+          } catch (calErr) {
+            request.log.warn({ err: calErr, tenantId }, 'Error en Google Calendar al crear cita; derivando a humano');
+            calendarFailed = true;
           }
         }
 
-        if (slotCollision) {
+        if (calendarFailed) {
+          turnResult = {
+            nextConversation: {
+              ...conversation,
+              mode: 'HUMAN',
+              fsmState: 'HANDOFF_HUMAN',
+              collectedData: turnResult.nextConversation.collectedData,
+              offeredSlots: [],
+              bookedSlot: null,
+              updatedAtIso: nowIso,
+            },
+            outbound: {
+              text: 'Recibimos tu elección de horario, pero no pudimos acceder a la agenda automática en este momento. Derivamos tu ficha al estudio para confirmarte la cita a la brevedad.',
+            },
+            sideEffect: {
+              type: 'NOTIFY_LAWYER_URGENT',
+              reason: `Error al acceder a Google Calendar (revisar conexión/reconectar Calendar). Horario elegido: ${slot.label}.`,
+            },
+          };
+        } else if (slotCollision) {
           const freshSlots = await resolveSlotsForTenant(tenant, deps, nowDate);
           turnResult = {
             nextConversation: {

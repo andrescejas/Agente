@@ -39,7 +39,7 @@ export interface ProcessTurnResult {
 }
 
 const COURTESY_RE =
-  /^(gracias|muchas gracias|mil gracias|ok|okay|dale|genial|perfecto|barbaro|bárbaro|listo|excelente|saludos|chau|adios|adiós|hasta luego|buenisimo|buenísimo|👍+|🙏+|👌+)[!.\s]*$/i;
+  /^(muchas|gracias|muchas gracias|mil gracias|ok|okay|dale|genial|perfecto|barbaro|bárbaro|listo|excelente|saludos|chau|adios|adiós|hasta luego|buenisimo|buenísimo|👍+|🙏+|👌+)[!.\s]*$/i;
 
 /**
  * Detecta agradecimientos o cierres breves (ej. "gracias", "dale", "ok")
