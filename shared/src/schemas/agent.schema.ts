@@ -5,6 +5,8 @@ export const AgentIntentSchema = z.enum([
   'provide_info',
   'select_slot',
   'request_other_slots',
+  'pause_or_wait',
+  'unclear_or_typo',
   'cancel_or_exit',
   'request_human',
   'ask_professional_advice',

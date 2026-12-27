@@ -283,7 +283,12 @@ export function willNeedSlotsForTurn(input: {
   agentOutput: AgentTurnOutput;
 }): boolean {
   const { tenant, conversation, agentOutput } = input;
-  if (agentOutput.intent === 'request_human' || agentOutput.intent === 'cancel_or_exit') {
+  if (
+    agentOutput.intent === 'request_human' ||
+    agentOutput.intent === 'cancel_or_exit' ||
+    agentOutput.intent === 'pause_or_wait' ||
+    agentOutput.intent === 'unclear_or_typo'
+  ) {
     return false;
   }
 
@@ -488,6 +493,27 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       };
     }
 
+    // Usuario pide pausa mientras revisa disponibilidad
+    if (agentOutput.intent === 'pause_or_wait') {
+      const firstName = getFirstName(mergedData);
+      const namePrefix = firstName ? `, ${firstName}` : '';
+      return {
+        nextConversation: {
+          ...conversation,
+          collectedData: mergedData,
+          updatedAtIso: nowIso,
+        },
+        outbound: {
+          text: `Dale${namePrefix}, te espero sin problema. Cuando puedas, elegí uno de los horarios o avisanos si necesitás otras opciones:`,
+          buttons: conversation.offeredSlots.slice(0, 3).map((s) => ({
+            id: s.slotId,
+            title: s.label,
+          })),
+        },
+        sideEffect: { type: 'NONE' },
+      };
+    }
+
     // Selección inválida o texto libre sin elegir botón -> re-ofrecer botones reales
     const pricingPrefix = agentOutput.askedAboutPricing
       ? `${tenant.pricingPolicyMessage}\n\n`
@@ -560,9 +586,19 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
       !mergedData.summary &&
       isGenericSummary(rawExtractedSummary, tenant.intakeFields);
 
-    // Capa 4: bloqueo determinístico de charla fuera de tema (fútbol, recetas, rubros ajenos, etc.)
+    // Capa 4: manejo de pausas, typos y bloqueo determinístico de charla fuera de tema
     let nextOffTopicCount = 0;
-    if (agentOutput.intent === 'other' && !extractedAnythingNew) {
+    const firstName = getFirstName(mergedData);
+    if (agentOutput.intent === 'pause_or_wait') {
+      nextOffTopicCount = conversation.offTopicCount ?? 0;
+      const namePrefix = firstName ? `, ${firstName}` : '';
+      reply = `Dale${namePrefix}, te espero sin problema. Cuando puedas continuamos con tu consulta.`;
+    } else if (agentOutput.intent === 'unclear_or_typo') {
+      nextOffTopicCount = conversation.offTopicCount ?? 0;
+      const nextQuestion = formatMissingFieldQuestion(missingFields[0]!, tenant.verticalId);
+      const namePrefix = firstName ? ` ${firstName}` : '';
+      reply = `Perdón${namePrefix}, no te entendí bien. Para poder ayudarte, ${nextQuestion}`;
+    } else if (agentOutput.intent === 'other' && !extractedAnythingNew) {
       nextOffTopicCount = (conversation.offTopicCount ?? 0) + 1;
       const scopeLabel = tenant.verticalId === 'legal_ar' ? 'consultas jurídicas' : 'consultas';
 
@@ -595,6 +631,9 @@ export function processConversationTurn(input: ProcessTurnInput): ProcessTurnRes
     } else if (agentOutput.intent === 'ask_professional_advice') {
       // Guardrail obligatorio si el cliente pidió asesoramiento profesional
       reply = `${tenant.professionalDisclaimer}\n\n${reply}`;
+    } else if (/(horarios\s+disponibles|(muestro|paso|ofre[cz]emos).*(otros\s+)?horarios)/i.test(reply)) {
+      const nextQuestion = formatMissingFieldQuestion(missingFields[0]!, tenant.verticalId);
+      reply = `Para poder avanzar con tu consulta, ${nextQuestion}`;
     }
 
     if (agentOutput.askedAboutPricing) {

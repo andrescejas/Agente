@@ -443,4 +443,50 @@ describe('processConversationTurn (FSM)', () => {
     expect(res.nextConversation.fsmState).toBe('CANCELLED');
     expect(res.outbound.text).toContain('Dejamos cancelada la gestión');
   });
+
+  it('responde cordial sin sumar offTopic ante pause_or_wait y unclear_or_typo, y bloquea promesas falsas de horarios en INTAKE', () => {
+    const pauseRes = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ collectedData: { fullName: 'Andrés Cejas' }, offTopicCount: 1 }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'pause_or_wait',
+        selectedSlotId: null,
+        replyText: 'ok',
+      },
+      nowIso: NOW,
+    });
+    expect(pauseRes.nextConversation.mode).toBe('BOT');
+    expect(pauseRes.nextConversation.offTopicCount).toBe(1);
+    expect(pauseRes.outbound.text).toContain('te espero sin problema');
+
+    const typoRes = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ collectedData: { fullName: 'Andrés Cejas' }, offTopicCount: 1 }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'unclear_or_typo',
+        selectedSlotId: null,
+        replyText: 'ok',
+      },
+      nowIso: NOW,
+    });
+    expect(typoRes.nextConversation.mode).toBe('BOT');
+    expect(typoRes.nextConversation.offTopicCount).toBe(1);
+    expect(typoRes.outbound.text).toContain('no te entendí bien');
+    expect(typoRes.outbound.text).not.toContain('exclusivo');
+
+    const fakeSlotsRes = processConversationTurn({
+      tenant,
+      conversation: baseConversation({ collectedData: { fullName: 'Andrés Cejas' } }),
+      agentOutput: {
+        extractedFields: {},
+        intent: 'provide_info',
+        selectedSlotId: null,
+        replyText: 'Enseguida le muestro otros horarios disponibles.',
+      },
+      nowIso: NOW,
+    });
+    expect(fakeSlotsRes.outbound.text).not.toContain('horarios disponibles');
+  });
 });
